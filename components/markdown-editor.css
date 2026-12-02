@@ -116,6 +116,8 @@
 .markdown-document :not(pre) > code { border: 1px solid var(--md-line); border-radius: 4px; color: var(--md-accent); }
 .markdown-document pre { padding: 12px; overflow-x: auto; background: rgba(121, 87, 59, 0.08); border-radius: 4px; white-space: pre; }
 .markdown-document pre code { padding: 0; background: none; }
+.markdown-editor[data-source] .markdown-flowchart-source { display: none; }
+.markdown-flowchart { margin-block: 8px; text-align: center; white-space: normal; }
 .markdown-document pre .hljs-keyword, .markdown-document pre .hljs-selector-tag, .markdown-document pre .hljs-literal { color: #9f3d2d; }
 .markdown-document pre .hljs-string, .markdown-document pre .hljs-attr, .markdown-document pre .hljs-title { color: #356953; }
 .markdown-document pre .hljs-number, .markdown-document pre .hljs-built_in, .markdown-document pre .hljs-type { color: #775a93; }

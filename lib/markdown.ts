@@ -11,6 +11,7 @@ import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
 import { common, createLowlight } from 'lowlight';
 import Paragraph from '@tiptap/extension-paragraph';
 import { CurlRequest } from './curl-request';
+import { FlowchartPreview } from './flowchart-preview';
 
 const lowlight = createLowlight(common);
 
@@ -18,7 +19,7 @@ export const CODE_LANGUAGES = [
   ['plaintext', '纯文本'], ['javascript', 'JavaScript'], ['typescript', 'TypeScript'],
   ['json', 'JSON'], ['html', 'HTML'], ['css', 'CSS'], ['bash', 'Shell'], ['python', 'Python'],
   ['go', 'Go'], ['java', 'Java'], ['c', 'C'], ['cpp', 'C++'], ['sql', 'SQL'],
-  ['yaml', 'YAML'], ['markdown', 'Markdown'], ['diff', 'Diff'],
+  ['yaml', 'YAML'], ['markdown', 'Markdown'], ['mermaid', 'Mermaid 流程图'], ['diff', 'Diff'],
 ] as const;
 
 const MarkdownCodeBlock = CodeBlockLowlight.extend({
@@ -126,6 +127,7 @@ export function createMarkdownExtensions(maxLength = Infinity, placeholder = '�
     }),
     MarkdownParagraph,
     CurlRequest,
+    FlowchartPreview,
     MarkdownCodeBlock.configure({ lowlight, defaultLanguage: 'plaintext' }),
     MarkdownImage.configure({ inline: true, allowBase64: true, HTMLAttributes: { loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' } }),
     TableKit.configure({ table: { resizable: false } }),

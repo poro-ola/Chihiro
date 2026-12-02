@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
-import { Bold, CheckSquare, Code, Code2, ImagePlus, Italic, Link2, List, ListOrdered, Minus, Quote, Strikethrough, Table2, Terminal } from 'lucide-react';
+import { Bold, CheckSquare, Code, Code2, FileCode, Printer, ImagePlus, Italic, Link2, List, ListOrdered, Minus, Quote, Strikethrough, Table2, Terminal } from 'lucide-react';
+import { exportMarkdown } from '../lib/markdown-export';
 import { CODE_LANGUAGES, createMarkdownExtensions, hasMarkdownSyntax } from '../lib/markdown';
 import { EditorLinkPreview } from './EditorLinkPreview';
 import './markdown-editor.css';
@@ -15,6 +16,8 @@ interface MarkdownEditorProps {
 
 export function MarkdownEditor({ value, onChange, maxLength, label, autoFocus = false }: MarkdownEditorProps) {
   const [sourceMode, setSourceMode] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState('');
   const [linkError, setLinkError] = useState('');
@@ -87,6 +90,19 @@ export function MarkdownEditor({ value, onChange, maxLength, label, autoFocus = 
     if (!next) editor.commands.focus();
   };
 
+  const exportNote = async (format: 'html' | 'pdf') => {
+    if (!editor || exporting) return;
+    setExporting(true);
+    setExportError('');
+    try {
+      await exportMarkdown(editor.view.dom, label, format);
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : '导出失败，请重试。');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <div className="markdown-editor" data-source={sourceMode || undefined}>
       <div className="markdown-editor__header">
@@ -135,7 +151,10 @@ export function MarkdownEditor({ value, onChange, maxLength, label, autoFocus = 
           <button className="markdown-editor__mode" type="button" aria-pressed={sourceMode} onClick={toggleSource}>
             {sourceMode ? '返回编辑' : 'Markdown 源码'}
           </button>
+          <button type="button" title="导出 HTML" aria-label="导出 HTML" disabled={!editor || exporting} onClick={() => void exportNote('html')}><FileCode size={15} /></button>
+          <button type="button" title="导出 PDF" aria-label="导出 PDF" disabled={!editor || exporting} onClick={() => void exportNote('pdf')}><Printer size={15} /></button>
         </div>
+        {exportError && <div role="alert">{exportError}</div>}
 
         {!sourceMode && editor && active?.code && (
           <div className="markdown-editor__context" role="toolbar" aria-label="代码块工具">
