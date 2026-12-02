@@ -782,10 +782,20 @@ kbd {
 }
 
 .add-collection-form {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content max-content;
   width: min(390px, 48%);
   align-items: center;
   gap: 6px;
+}
+
+.add-collection-form input {
+  min-width: 0;
+}
+
+.add-collection-form .field-error {
+  grid-column: 1 / -1;
+  grid-row: 2;
 }
 
 .board-intro {
@@ -1968,132 +1978,51 @@ kbd {
   gap: 8px;
 }
 
-.bookmark-note-dialog {
-  width: min(460px, calc(100vw - 48px));
-  background: #fbf7df;
-}
-
-.bookmark-note-dialog .dialog__header {
-  padding: 14px 16px;
-  background: color-mix(in srgb, var(--paper-strong) 72%, #fbf7df);
-}
-
-.bookmark-note-dialog .dialog__header h2 {
-  margin: 0;
-  overflow: hidden;
-  font-size: 20px;
-  line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.bookmark-note-dialog__favicon {
-  overflow: hidden;
-  border: 1px solid var(--line);
-  color: var(--accent-dark);
-  background: var(--canvas);
-  font-size: 14px;
-  font-weight: 750;
-}
-
-.bookmark-note-dialog__favicon > span,
-.bookmark-note-dialog__favicon > img {
-  grid-area: 1 / 1;
-}
-
-.bookmark-note-dialog__favicon > img {
-  width: 21px;
-  height: 21px;
-  background: var(--canvas);
-  object-fit: contain;
-}
-
-.bookmark-note-dialog__heading {
-  min-width: 0;
-}
-
-.bookmark-note-dialog__body {
-  padding: 0 22px 14px;
-}
-
-.bookmark-note-dialog__body textarea {
-  display: block;
-  width: 100%;
-  min-height: 300px;
-  resize: none;
-  padding: 22px 0;
-  border: 0;
-  outline: 0;
-  color: #3d3a2b;
-  background: transparent;
-  font-family: "Iowan Old Style", "Songti SC", serif;
-  font-size: 14px;
-  line-height: 1.7;
-}
-
-.bookmark-note-dialog__body textarea:focus-visible {
-  outline: 0;
-}
-
-.bookmark-note-dialog__body textarea::placeholder {
-  color: #9c9471;
-}
-
-.bookmark-note-dialog__status {
+.markdown-detail {
   display: flex;
-  min-height: 24px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--ink-faint);
-  font-size: 9px;
-}
-
-.bookmark-note-dialog__status span.is-error {
-  color: var(--danger);
-}
-
-.bookmark-note-dialog__status em {
-  font-style: normal;
-}
-
-.note-dialog {
-  width: min(680px, calc(100vw - 48px));
-}
-
-.note-dialog__icon {
-  color: #756c42;
-  background: #f3eab9;
-}
-
-.note-dialog__field textarea {
-  min-height: 320px;
-  resize: vertical;
-  color: #3d3a2b;
-  background: #fbf7df;
-  font-family: "Iowan Old Style", "Songti SC", serif;
-  font-size: 14px;
-  line-height: 1.65;
-}
-
-.note-dialog__field textarea::placeholder {
-  color: #9c9471;
-}
-
-.markdown-note-dialog {
-  --editor-paper: #fbf7df;
-  display: flex;
-  max-height: calc(100dvh - 48px);
   flex-direction: column;
-  background: #fbf7df;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--paper-strong);
 }
 
-.markdown-note-dialog .dialog__header { flex-shrink: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .markdown-detail { animation: detail-expand 300ms cubic-bezier(0.22, 1, 0.36, 1); }
+  @keyframes detail-expand {
+    from { transform: scale(0.12); opacity: 0.35; }
+    to { transform: scale(1); opacity: 1; }
+  }
+}
+
+.markdown-detail__nav,
+.markdown-detail > .markdown-save-status {
+  flex: none;
+  padding: 12px clamp(20px, 3vw, 44px);
+  background: var(--paper);
+}
+
+.markdown-detail__nav { border-bottom: 1px solid var(--line); }
+.markdown-detail > .markdown-save-status { border-top: 1px solid var(--line); }
+.markdown-detail__scroll { flex: 1; min-height: 0; overflow: auto; }
+.markdown-detail__document {
+  max-width: 960px;
+  margin-inline: auto;
+  padding: 32px clamp(24px, 4vw, 58px) 20px;
+}
+
+.markdown-detail__document > h1 {
+  margin: 6px 0 18px;
+  font-size: 24px;
+  overflow-wrap: anywhere;
+}
+
+.markdown-detail .markdown-editor:not([data-source]) .markdown-document {
+  min-height: max(260px, calc(100dvh - 260px));
+}
+
 .bookmark-dialog { max-height: calc(100dvh - 48px); overflow: auto; }
-.markdown-note-dialog__body { padding: 0 22px 12px; overflow: auto; min-height: 0; }
-.markdown-note-dialog .markdown-save-status { position: sticky; bottom: -12px; padding: 8px 0; background: #fbf7df; }
-.note-dialog .markdown-document { min-height: 320px; }
-.bookmark-note-dialog { width: min(560px, calc(100vw - 48px)); }
 .field .markdown-document { min-height: 120px; }
 
 .request-dialog {

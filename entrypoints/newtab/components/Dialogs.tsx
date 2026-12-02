@@ -1,27 +1,25 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { MarkdownEditor } from '../../../components/MarkdownEditor';
 import { AutosaveStatus } from '../../../components/AutosaveStatus';
 import { useAutosave } from '../../../components/useAutosave';
-import { AlertTriangle, Check, Copy, Link2, Play, StickyNote, Terminal, X } from 'lucide-react';
+import { AlertTriangle, Check, Copy, Link2, Play, Terminal, X } from 'lucide-react';
 import { CURL_MESSAGE, formatCurlOutput, parseCurl, type CurlExecutionResult } from '../../../lib/curl';
 import { normalizeCurlCommand } from '../../../lib/curl-format';
 import {
   REQUEST_COMMAND_MAX_LENGTH,
   type BookmarkItem,
-  type NoteItem,
   type RequestItem,
 } from '../../../lib/types';
 
 interface BookmarkDialogProps {
   open: boolean;
   item?: BookmarkItem;
-  focusField?: 'url' | 'note';
   collectionName: string;
   onClose: () => void;
   onSave: (input: { title: string; url: string; note?: string }) => Promise<void>;
 }
 
-export function BookmarkDialog({ open, item, focusField = 'url', collectionName, onClose, onSave }: BookmarkDialogProps) {
+export function BookmarkDialog({ open, item, collectionName, onClose, onSave }: BookmarkDialogProps) {
   const [title, setTitle] = useState('');
   const [url, setUrl] = useState('');
   const [note, setNote] = useState('');
@@ -67,7 +65,7 @@ export function BookmarkDialog({ open, item, focusField = 'url', collectionName,
           <div className="dialog__icon"><Link2 size={19} /></div>
           <div>
             <span className="eyebrow">{collectionName}</span>
-            <h2 id="bookmark-dialog-title">{focusField === 'note' ? '编辑备注' : item ? '编辑书签' : '添加链接'}</h2>
+            <h2 id="bookmark-dialog-title">{item ? '编辑书签' : '添加链接'}</h2>
           </div>
           <button className="icon-button" onClick={onClose} aria-label="关闭"><X size={18} /></button>
         </header>
@@ -83,7 +81,7 @@ export function BookmarkDialog({ open, item, focusField = 'url', collectionName,
               value={url}
               onChange={(event) => setUrl(event.target.value)}
               placeholder="https://example.com 或 file:///Users/…/文件.html"
-              autoFocus={focusField === 'url'}
+              autoFocus
               spellCheck={false}
             />
           </label>
@@ -94,7 +92,7 @@ export function BookmarkDialog({ open, item, focusField = 'url', collectionName,
           <div className="field">
             <span>备注 <em>可选 · {note.length.toLocaleString()} 字符</em></span>
             <MarkdownEditor value={note} onChange={setNote}
-              label="书签备注" autoFocus={focusField === 'note'} />
+              label="书签备注" />
           </div>
           {error && <p className="dialog-error">{error}</p>}
           <footer className="dialog__footer">
@@ -108,90 +106,6 @@ export function BookmarkDialog({ open, item, focusField = 'url', collectionName,
       </section>
     </div>
   );
-}
-
-interface BookmarkNoteDialogProps {
-  open: boolean;
-  item?: BookmarkItem;
-  onClose: () => void;
-  onSave: (note: string) => Promise<void>;
-}
-
-function bookmarkIconFallback(item?: BookmarkItem) {
-  if (!item) return '•';
-  try {
-    return (new URL(item.url).hostname.replace(/^www\./, '')[0] || item.title[0] || '•').toUpperCase();
-  } catch {
-    return (item.title[0] || '•').toUpperCase();
-  }
-}
-
-function AutosaveNoteDialog({ initialValue, onSave, onClose, maxLength, label, className, header }: {
-  initialValue: string;
-  onSave: (value: string) => Promise<void>;
-  onClose: () => void;
-  maxLength?: number;
-  label: string;
-  className: string;
-  header: ReactNode;
-}) {
-  const autosave = useAutosave(initialValue, onSave);
-  const closeAfterSave = useCallback(async () => {
-    if (await autosave.flush()) onClose();
-  }, [autosave.flush, onClose]);
-
-  return (
-    <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => {
-      if (event.target === event.currentTarget) void closeAfterSave();
-    }} onKeyDown={(event) => {
-      if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
-        event.stopPropagation();
-        void closeAfterSave();
-      }
-    }}>
-      <section className={`dialog markdown-note-dialog ${className}`} role="dialog" aria-modal="true" aria-label={label}>
-        <header className="dialog__header">
-          {header}
-          <button type="button" className="icon-button" onClick={() => void closeAfterSave()} aria-label="关闭备注"><X size={18} /></button>
-        </header>
-        <div className="markdown-note-dialog__body">
-          <MarkdownEditor value={autosave.value} onChange={autosave.change} maxLength={maxLength} label={label} autoFocus />
-          <AutosaveStatus {...autosave} maxLength={maxLength} onRetry={autosave.flush} />
-        </div>
-      </section>
-    </div>
-  );
-}
-
-export function BookmarkNoteDialog({ open, item, onClose, onSave }: BookmarkNoteDialogProps) {
-  if (!open || !item) return null;
-  return <AutosaveNoteDialog key={item.id} initialValue={item.note || ''} onSave={onSave} onClose={onClose}
-    label="书签备注" className="bookmark-note-dialog"
-    header={<>
-      <div className="dialog__icon bookmark-note-dialog__favicon" aria-hidden="true">
-        <span>{bookmarkIconFallback(item)}</span>
-        {item.faviconUrl && <img src={item.faviconUrl} alt="" draggable={false} onError={(event) => { event.currentTarget.hidden = true; }} />}
-      </div>
-      <div className="bookmark-note-dialog__heading"><span className="eyebrow">书签备注</span><h2 title={item.title}>{item.title || '未命名书签'}</h2></div>
-    </>} />;
-}
-
-interface NoteDialogProps {
-  open: boolean;
-  item?: NoteItem;
-  collectionName: string;
-  onClose: () => void;
-  onSave: (content: string) => Promise<void>;
-}
-
-export function NoteDialog({ open, item, collectionName, onClose, onSave }: NoteDialogProps) {
-  if (!open || !item) return null;
-  return <AutosaveNoteDialog key={item.id} initialValue={item.content} onSave={onSave} onClose={onClose}
-    label="记事内容" className="note-dialog"
-    header={<>
-      <div className="dialog__icon note-dialog__icon"><StickyNote size={19} /></div>
-      <div><span className="eyebrow">{collectionName}</span><h2>编辑记事</h2></div>
-    </>} />;
 }
 
 interface RequestDialogProps {

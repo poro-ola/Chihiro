@@ -1,11 +1,29 @@
 import { describe, expect, test } from 'bun:test';
 import { MarkdownManager } from '@tiptap/markdown';
 import { getSchema } from '@tiptap/core';
-import { createMarkdownExtensions, findMarkdownImageInput, hasMarkdownSyntax } from '../lib/markdown';
+import { cleanLegacyBlankLines, createMarkdownExtensions, findMarkdownImageInput, hasMarkdownSyntax } from '../lib/markdown';
 
 describe('shared Tiptap Markdown schema', () => {
   const manager = new MarkdownManager({ extensions: createMarkdownExtensions(), markedOptions: { gfm: true } });
   const schema = getSchema(createMarkdownExtensions());
+
+  test('retains consecutive empty paragraphs before, between and after text using only newlines', () => {
+    const source = '\n\n\n\nfirst\n\n\n\n\n\nsecond\n\n\n\n';
+    const parsed = manager.parse(source);
+    expect(parsed.content.map(node => node.content?.[0]?.text || '')).toEqual(['', '', 'first', '', '', 'second', '', '']);
+    expect(manager.serialize(parsed)).toBe(source);
+  });
+
+  test('repairs old standalone entities without rewriting code, prose or original line endings', () => {
+    const start = '    &nbsp;\r\n\r\n`&nbsp;` or A&nbsp;B\r\n\r\n~~~md\r\n&nbsp;\r\n~~~\r\n\r\n';
+    const old = start + '&nbsp;\r\n\r\n&amp;nbsp;\r\n\r\nend';
+    const cleaned = cleanLegacyBlankLines(old, manager);
+    expect(cleaned).toBe(start + '\r\n\r\n\r\n\r\nend');
+    expect(manager.parse(old)).toEqual(manager.parse(cleaned));
+    expect(manager.parse(cleaned).content.slice(-3, -1)).toEqual([
+      { type: 'paragraph', content: [] }, { type: 'paragraph', content: [] },
+    ]);
+  });
 
   test.each([
     '# 中文标题\n\n**粗体**、*斜体*、~~删除~~ 和 `代码`\n\n[链接](https://example.com/a?q=1)',

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { Bold, CheckSquare, Code, Code2, FileCode, Printer, ImagePlus, Italic, Link2, List, ListOrdered, Minus, Quote, Strikethrough, Table2, Terminal } from 'lucide-react';
 import { exportMarkdown } from '../lib/markdown-export';
-import { CODE_LANGUAGES, createMarkdownExtensions, hasMarkdownSyntax } from '../lib/markdown';
+import { CODE_LANGUAGES, cleanLegacyBlankLines, createMarkdownExtensions, hasMarkdownSyntax } from '../lib/markdown';
 import { EditorLinkPreview } from './EditorLinkPreview';
 import './markdown-editor.css';
 
@@ -81,6 +81,10 @@ export function MarkdownEditor({ value, onChange, maxLength, label, autoFocus = 
   const toggleSource = () => {
     if (!editor) return;
     const next = !sourceMode;
+    if (next && editor.markdown) {
+      const source = cleanLegacyBlankLines(value, editor.markdown);
+      if (source !== value) onChange(source);
+    }
     sourceModeRef.current = next;
     setSourceMode(next);
     setLinkOpen(false);

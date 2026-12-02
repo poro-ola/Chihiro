@@ -32,12 +32,37 @@ const MarkdownCodeBlock = CodeBlockLowlight.extend({
   },
 });
 
-// Keep standalone images inside paragraphs as required by the inline image schema.
+// Older saves used a standalone entity for an empty paragraph. A later edit
+// could escape its ampersand a second time.
+const emptyParagraphMarker = /^(?:&nbsp;|&amp;nbsp;|\u00a0)$/;
+
 const MarkdownParagraph = Paragraph.extend({
   parseMarkdown(token, helpers) {
+    if (emptyParagraphMarker.test(token.text ?? '')) {
+      return helpers.createNode('paragraph', undefined, []);
+    }
+    // Keep standalone images inside paragraphs as required by the inline image schema.
     return helpers.createNode('paragraph', undefined, helpers.parseInline(token.tokens || []));
   },
+  renderMarkdown(node, helpers) {
+    // The document renderer already joins paragraphs with two newlines.
+    return helpers.renderChildren(node.content || []);
+  },
 });
+
+export function cleanLegacyBlankLines(source: string, manager: MarkdownManager): string {
+  if (!/^(?:&nbsp;|&amp;nbsp;|\u00a0)\r?$/m.test(source)) return source;
+  const lines = source.split('\n');
+  let line = 0;
+  for (const token of manager.instance.lexer(source)) {
+    if (token.type === 'paragraph' && emptyParagraphMarker.test(token.text)) {
+      if (lines[line] === token.text) lines[line] = '';
+      else if (lines[line] === token.text + '\r') lines[line] = '\r';
+    }
+    line += token.raw.split('\n').length - 1;
+  }
+  return lines.join('\n');
+}
 
 // Marked tolerates an unfinished URL such as "a_(1". While typing, wait for
 // the matching destination parenthesis instead of creating an image too early.

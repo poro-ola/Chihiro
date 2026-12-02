@@ -62,8 +62,9 @@ import type {
   Workspace,
 } from '../../lib/types';
 import { dateKey, resolveReminder, type ReminderInput } from '../../lib/reminders';
-import { Board } from './components/Board';
-import { BookmarkDialog, BookmarkNoteDialog, ConfirmDialog, NoteDialog, RequestDialog } from './components/Dialogs';
+import { Board, type DetailOrigin } from './components/Board';
+import { BookmarkDialog, ConfirmDialog, RequestDialog } from './components/Dialogs';
+import { MarkdownDetail } from './components/MarkdownDetail';
 import { OpenTabsPanel } from './components/OpenTabsPanel';
 import { RemindersPanel } from './components/RemindersPanel';
 import { SearchPalette } from './components/SearchPalette';
@@ -87,7 +88,6 @@ type ConfirmState = {
 type BookmarkDialogState = {
   collectionId: string;
   item?: BookmarkItem;
-  focusField?: 'url' | 'note';
 };
 
 const workspaceCollisionDetection: CollisionDetection = (args) => {
@@ -107,7 +107,8 @@ function App() {
   const [toast, setToast] = useState<Toast>();
   const [confirm, setConfirm] = useState<ConfirmState>();
   const [bookmarkDialog, setBookmarkDialog] = useState<BookmarkDialogState>();
-  const [noteDialog, setNoteDialog] = useState<NoteItem>();
+  const [detail, setDetail] = useState<{ item: NoteItem | BookmarkItem; origin: DetailOrigin }>();
+  const flushDetail = useRef<() => Promise<boolean>>(null);
   const [requestDialog, setRequestDialog] = useState<RequestItem>();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [remindersOpen, setRemindersOpen] = useState(false);
@@ -327,12 +328,21 @@ function App() {
       .map(({ updatedAt: _updatedAt, ...result }) => result as SearchResult);
   }, [collectionMap, collections, items, openTabs, searchCategory, searchQuery, workspaceMap]);
 
+  const leaveDetail = async (restoreFocus = false) => {
+    if (!detail) return true;
+    if (flushDetail.current && !(await flushDetail.current())) return false;
+    setDetail(undefined);
+    if (restoreFocus) requestAnimationFrame(() => detail.origin.trigger.focus({ preventScroll: true }));
+    return true;
+  };
+
   const locateResult = async (result: SearchResult) => {
     if (result.type === 'tab') {
       await activateTab(result.tabId);
       setSearchOpen(false);
       return;
     }
+    if (!(await leaveDetail())) return;
     await setActiveWorkspace(result.workspaceId);
     await toggleCollection(result.collectionId, false);
     if ('itemId' in result && result.archived) {
@@ -474,11 +484,6 @@ function App() {
     notify('链接已添加');
   };
 
-  const saveNoteDialog = async (content: string) => {
-    if (!noteDialog) return;
-    await updateNote(noteDialog.id, content);
-  };
-
   const saveRequestDialog = async (input: { title: string; command: string }) => {
     if (!requestDialog) return;
     await updateRequest(requestDialog.id, input);
@@ -522,8 +527,12 @@ function App() {
           workspaces={workspaces}
           activeWorkspaceId={activeWorkspaceId}
           collapsed={settings?.leftPanelCollapsed || false}
-          onSelect={(id) => void setActiveWorkspace(id)}
-          onCreate={async (name) => { await createWorkspace(name); notify('工作区已创建'); }}
+          onSelect={async (id) => { if (await leaveDetail()) await setActiveWorkspace(id); }}
+          onCreate={async (name) => {
+            if (!(await leaveDetail())) throw new Error('请先保存当前编辑内容');
+            await createWorkspace(name);
+            notify('工作区已创建');
+          }}
           onRename={async (id, name) => { await renameWorkspace(id, name); notify('工作区已重命名'); }}
           onDelete={(workspace: Workspace) => {
             const childCollections = collections.filter((entry) => entry.workspaceId === workspace.id);
@@ -533,7 +542,12 @@ function App() {
               title: `删除“${workspace.name}”？`,
               description: `将同时删除 ${childCollections.length} 个集合和 ${childItems.length} 条资料，此操作不可撤销。`,
               confirmLabel: '删除工作区',
-              onConfirm: async () => { await deleteWorkspace(workspace.id); setConfirm(undefined); notify('工作区已删除'); },
+              onConfirm: async () => {
+                if (workspace.id === activeWorkspaceId && !(await leaveDetail())) return;
+                await deleteWorkspace(workspace.id);
+                setConfirm(undefined);
+                notify('工作区已删除');
+              },
             });
           }}
           onOpenSearch={() => setSearchOpen(true)}
@@ -544,6 +558,7 @@ function App() {
         />
 
         <Board
+          hidden={Boolean(detail)}
           workspace={activeWorkspace}
           collections={activeCollections}
           items={activeItems}
@@ -565,9 +580,9 @@ function App() {
           }}
           onToggleCollection={(id, collapsed) => void toggleCollection(id, collapsed)}
           onAddBookmark={(collectionId) => setBookmarkDialog({ collectionId })}
-          onAddNote={(collectionId) => void createNote(collectionId)
+          onAddNote={(collectionId, origin) => void createNote(collectionId)
             .then((note) => {
-              setNoteDialog(note);
+              setDetail({ item: note, origin });
               notify('记事已添加');
             })
             .catch((reason) => notify(reason instanceof Error ? reason.message : '无法添加记事', 'error'))}
@@ -578,12 +593,8 @@ function App() {
             })
             .catch((reason) => notify(reason instanceof Error ? reason.message : '无法添加请求卡片', 'error'))}
           onEditBookmark={(item) => setBookmarkDialog({ collectionId: item.collectionId, item })}
-          onEditBookmarkNote={(item) => setBookmarkDialog({
-            collectionId: item.collectionId,
-            item,
-            focusField: 'note',
-          })}
-          onEditNote={setNoteDialog}
+          onEditBookmarkNote={(item, origin) => setDetail({ item, origin })}
+          onEditNote={(item, origin) => setDetail({ item, origin })}
           onEditRequest={setRequestDialog}
           onOpenBookmarks={(collection, bookmarks) => void openBookmarks(bookmarks.map((item) => item.url))
             .then((opened) => notify(`已打开“${collection.name}”中的 ${opened} 个链接`))
@@ -599,6 +610,13 @@ function App() {
             .catch((reason) => notify(reason instanceof Error ? reason.message : '无法移动卡片', 'error'))}
         />
 
+        {detail && (
+          <MarkdownDetail key={detail.item.id} item={detail.item}
+            collectionName={collectionMap.get(detail.item.collectionId)?.name || '集合'}
+            transformOrigin={detail.origin.transformOrigin} flushRef={flushDetail}
+            onBack={() => void leaveDetail(true)} />
+        )}
+
         <OpenTabsPanel
           tabs={openTabs}
           collapsed={settings?.rightPanelCollapsed || false}
@@ -612,30 +630,11 @@ function App() {
       <DragOverlay>{dragLabel ? <div className="drag-overlay"><span>拖动中</span>{dragLabel}</div> : null}</DragOverlay>
 
       <BookmarkDialog
-        open={Boolean(bookmarkDialog && bookmarkDialog.focusField !== 'note')}
+        open={Boolean(bookmarkDialog)}
         item={bookmarkDialog?.item}
-        focusField="url"
         collectionName={collectionMap.get(bookmarkDialog?.collectionId || '')?.name || '集合'}
         onClose={() => setBookmarkDialog(undefined)}
         onSave={saveBookmarkDialog}
-      />
-
-      <BookmarkNoteDialog
-        open={Boolean(bookmarkDialog?.item && bookmarkDialog.focusField === 'note')}
-        item={bookmarkDialog?.item}
-        onClose={() => setBookmarkDialog(undefined)}
-        onSave={async (note) => {
-          if (!bookmarkDialog?.item) return;
-          await updateBookmarkNote(bookmarkDialog.item.id, note);
-        }}
-      />
-
-      <NoteDialog
-        open={Boolean(noteDialog)}
-        item={noteDialog}
-        collectionName={collectionMap.get(noteDialog?.collectionId || '')?.name || '集合'}
-        onClose={() => setNoteDialog(undefined)}
-        onSave={saveNoteDialog}
       />
 
       <RequestDialog
@@ -669,7 +668,13 @@ function App() {
           title: '清空全部本地数据？',
           description: '所有工作区、集合、书签、记事、提醒和设置都会被删除。请先导出 JSON 备份。',
           confirmLabel: '清空数据',
-          onConfirm: async () => { await clearAllData(); setConfirm(undefined); setSettingsOpen(false); notify('本地数据已清空'); },
+          onConfirm: async () => {
+            if (!(await leaveDetail())) return;
+            await clearAllData();
+            setConfirm(undefined);
+            setSettingsOpen(false);
+            notify('本地数据已清空');
+          },
         })}
       />
 

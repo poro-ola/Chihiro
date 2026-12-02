@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { useSortable, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
@@ -31,7 +31,22 @@ import type {
   Workspace,
 } from '../../../lib/types';
 
+export interface DetailOrigin {
+  trigger: HTMLButtonElement;
+  transformOrigin: string;
+}
+
+function detailOrigin(event: MouseEvent<HTMLButtonElement>): DetailOrigin {
+  const trigger = event.currentTarget;
+  const board = trigger.closest('main')!.getBoundingClientRect();
+  const button = trigger.getBoundingClientRect();
+  const x = event.detail ? event.clientX : button.left + button.width / 2;
+  const y = event.detail ? event.clientY : button.top + button.height / 2;
+  return { trigger, transformOrigin: `${x - board.left}px ${y - board.top}px` };
+}
+
 interface BoardProps {
+  hidden: boolean;
   workspace?: Workspace;
   collections: Collection[];
   items: BoardItem[];
@@ -44,11 +59,11 @@ interface BoardProps {
   onDeleteCollection: (collection: Collection) => void;
   onToggleCollection: (id: string, collapsed: boolean) => void;
   onAddBookmark: (collectionId: string) => void;
-  onAddNote: (collectionId: string) => void;
+  onAddNote: (collectionId: string, origin: DetailOrigin) => void;
   onAddRequest: (collectionId: string) => void;
   onEditBookmark: (item: BookmarkItem) => void;
-  onEditBookmarkNote: (item: BookmarkItem) => void;
-  onEditNote: (item: NoteItem) => void;
+  onEditBookmarkNote: (item: BookmarkItem, origin: DetailOrigin) => void;
+  onEditNote: (item: NoteItem, origin: DetailOrigin) => void;
   onEditRequest: (item: RequestItem) => void;
   onOpenBookmarks: (collection: Collection, bookmarks: BookmarkItem[]) => void;
   onArchiveItem: (item: BoardItem) => void;
@@ -109,7 +124,7 @@ function MoveSelect({
   );
 }
 
-function NoteCard({ item, onEdit }: { item: NoteItem; onEdit: (item: NoteItem) => void }) {
+function NoteCard({ item, onEdit }: { item: NoteItem; onEdit: (item: NoteItem, origin: DetailOrigin) => void }) {
   const lines = item.content.trim().split('\n').map((line) => line.trim()).filter(Boolean);
   const title = (lines[0] || '空白记事').slice(0, 120);
   const detail = (
@@ -117,7 +132,7 @@ function NoteCard({ item, onEdit }: { item: NoteItem; onEdit: (item: NoteItem) =
   ).slice(0, 180);
 
   return (
-    <button className="note-card__main" onClick={() => onEdit(item)} title="点击编辑记事">
+    <button className="note-card__main" onClick={(event) => onEdit(item, detailOrigin(event))} title="点击编辑记事">
       <span className="note-card__icon" aria-hidden="true"><StickyNote size={16} /></span>
       <span className="note-card__copy">
         <strong>{title}</strong>
@@ -158,8 +173,8 @@ function SortableBoardItem({
   collections: Collection[];
   highlighted: boolean;
   onEditBookmark: (item: BookmarkItem) => void;
-  onEditBookmarkNote: (item: BookmarkItem) => void;
-  onEditNote: (item: NoteItem) => void;
+  onEditBookmarkNote: (item: BookmarkItem, origin: DetailOrigin) => void;
+  onEditNote: (item: NoteItem, origin: DetailOrigin) => void;
   onEditRequest: (item: RequestItem) => void;
   onArchive: (item: BoardItem) => void;
   onDelete: (item: BoardItem) => void;
@@ -210,7 +225,7 @@ function SortableBoardItem({
             </button>
             <button
               className={`icon-button bookmark-note-action ${item.note ? 'has-note' : ''}`}
-              onClick={() => onEditBookmarkNote(item)}
+              onClick={(event) => onEditBookmarkNote(item, detailOrigin(event))}
               aria-label={item.note ? '编辑备注' : '添加备注'}
               title={item.note ? '编辑备注' : '添加备注'}
             >
@@ -269,11 +284,11 @@ function SortableCollection({
   onDelete: (collection: Collection) => void;
   onToggle: (id: string, collapsed: boolean) => void;
   onAddBookmark: (collectionId: string) => void;
-  onAddNote: (collectionId: string) => void;
+  onAddNote: (collectionId: string, origin: DetailOrigin) => void;
   onAddRequest: (collectionId: string) => void;
   onEditBookmark: (item: BookmarkItem) => void;
-  onEditBookmarkNote: (item: BookmarkItem) => void;
-  onEditNote: (item: NoteItem) => void;
+  onEditBookmarkNote: (item: BookmarkItem, origin: DetailOrigin) => void;
+  onEditNote: (item: NoteItem, origin: DetailOrigin) => void;
   onEditRequest: (item: RequestItem) => void;
   onOpenBookmarks: (collection: Collection, bookmarks: BookmarkItem[]) => void;
   onArchiveItem: (item: BoardItem) => void;
@@ -349,7 +364,7 @@ function SortableCollection({
           <button className="text-action" onClick={() => onAddBookmark(collection.id)}>
             <Link2 size={15} /> 链接
           </button>
-          <button className="text-action" onClick={() => onAddNote(collection.id)}>
+          <button className="text-action" onClick={(event) => onAddNote(collection.id, detailOrigin(event))}>
             <StickyNote size={15} /> 记事
           </button>
           <button className="text-action" onClick={() => onAddRequest(collection.id)}>
@@ -539,6 +554,7 @@ function ArchiveShelf({
 }
 
 export function Board({
+  hidden,
   workspace,
   collections,
   items,
@@ -584,7 +600,7 @@ export function Board({
   };
 
   return (
-    <main className="board">
+    <main className="board" hidden={hidden}>
       <header className="board-header">
         <div>
           <span className="eyebrow">WORKSPACE</span>
