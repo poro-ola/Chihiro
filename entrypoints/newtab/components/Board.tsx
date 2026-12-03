@@ -82,6 +82,20 @@ function hostOf(url: string) {
   }
 }
 
+function TestDomainBadge({ url }: { url: string }) {
+  try {
+    if (!new URL(url).hostname.toLowerCase().includes('test')) return null;
+  } catch {
+    return null;
+  }
+
+  return (
+    <span className="test-domain-badge">
+      <span>TEST</span>
+    </span>
+  );
+}
+
 function Favicon({ item }: { item: BookmarkItem }) {
   const fallback = (hostOf(item.url)[0] || '•').toUpperCase();
   return (
@@ -210,6 +224,7 @@ function SortableBoardItem({
             <span>{item.note || hostOf(item.url)}</span>
           </span>
           <ExternalLink size={15} className="external-icon" />
+          <TestDomainBadge url={item.url} />
         </button>
       ) : item.type === 'note' ? (
         <NoteCard item={item} onEdit={onEditNote} />
@@ -477,6 +492,7 @@ function ArchivedItemRow({
           title={`${item.title}\n${item.url}`}
         >
           {copy}
+          <TestDomainBadge url={item.url} />
         </button>
       ) : (
         <div className="archive-item__main">{copy}</div>
