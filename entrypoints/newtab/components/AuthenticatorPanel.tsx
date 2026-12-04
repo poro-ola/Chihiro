@@ -172,7 +172,7 @@ export function AuthenticatorPanel({ onClose }: { onClose: () => void }) {
               <span>账号名称</span>
               <input required value={name} maxLength={160} onChange={(event) => setName(event.target.value)} placeholder="例如：GitHub 工作账号" />
             </label>}
-            <p className="authenticator__hint">密钥仅保存在此浏览器，工作区备份和云同步均不包含密钥。请保留网站提供的恢复码。</p>
+            <p className="authenticator__hint">密钥保存在此浏览器，可通过「设置与备份」加密导出。请保留网站提供的恢复码。</p>
           </form>
         )}
       </div>

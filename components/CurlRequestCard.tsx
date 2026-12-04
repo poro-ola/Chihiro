@@ -3,21 +3,7 @@ import { NodeViewWrapper, useEditorState, type ReactNodeViewProps } from '@tipta
 import { Check, Copy, LoaderCircle, Pencil, Play, Terminal, Trash2 } from 'lucide-react';
 import { CURL_MESSAGE, formatCurlOutput, parseCurl, type CurlExecutionResult } from '../lib/curl';
 
-async function copyOutput(text: string, button: HTMLButtonElement) {
-  try {
-    if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); return; }
-  } catch { /* HTTP pages and some clipboard policies need the user-gesture fallback. */ }
-  const textarea = document.createElement('textarea');
-  textarea.value = text;
-  textarea.readOnly = true;
-  textarea.style.cssText = 'position:fixed;left:-10000px;top:0';
-  const root = button.getRootNode();
-  (root instanceof ShadowRoot ? root : document.body).append(textarea);
-  try {
-    textarea.select();
-    if (!document.execCommand('copy')) throw new Error('复制失败');
-  } finally { textarea.remove(); button.focus(); }
-}
+import { copyText } from '../lib/clipboard';
 
 export function CurlRequestCard({ node, editor, updateAttributes, deleteNode }: ReactNodeViewProps) {
   const command = String(node.attrs.command || '');
@@ -95,7 +81,7 @@ export function CurlRequestCard({ node, editor, updateAttributes, deleteNode }: 
           <strong>{result.status ? `${result.status} ${result.statusText || ''}` : result.error ? '执行失败' : '响应结果'}</strong>
           {result.durationMs !== undefined && <span>{result.durationMs} ms</span>}
           <button type="button" aria-label="复制请求结果" onClick={async (event) => {
-            try { await copyOutput(output, event.currentTarget); setCopyState('已复制'); }
+            try { await copyText(output, event.currentTarget); setCopyState('已复制'); }
             catch { setCopyState('复制失败，请选中下方结果复制'); }
           }}>{copyState === '已复制' ? <Check size={13} /> : <Copy size={13} />}{copyState || '复制结果'}</button>
         </div>

@@ -54,6 +54,9 @@ export function SettingsPanel({
   const [busy, setBusy] = useState(false);
   const [layoutBusy, setLayoutBusy] = useState(false);
   const [pendingFile, setPendingFile] = useState<File>();
+  const exportPasswordInput = useRef<HTMLInputElement>(null);
+  const [exportError, setExportError] = useState('');
+  const [restorePassword, setRestorePassword] = useState('');
   const [cloudStatus, setCloudStatus] = useState<CloudSyncStatus>();
   const [cloudEndpoint, setCloudEndpoint] = useState(DEFAULT_CLOUD_ENDPOINT);
   const [cloudToken, setCloudToken] = useState('');
@@ -61,7 +64,12 @@ export function SettingsPanel({
   const [cloudBusy, setCloudBusy] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setExportError('');
+      setRestorePassword('');
+      setPendingFile(undefined);
+      return;
+    }
     void sendCloudSyncMessage({ type: CLOUD_SYNC_MESSAGE.getStatus })
       .then((status) => {
         setCloudStatus(status);
@@ -75,7 +83,8 @@ export function SettingsPanel({
   const importFile = async (file: File, selectedMode: 'merge' | 'replace') => {
     setBusy(true);
     try {
-      await restoreBackup(file, selectedMode);
+      await restoreBackup(file, selectedMode, restorePassword);
+      setRestorePassword('');
       onNotify(selectedMode === 'replace' ? '备份已完整恢复' : '备份已合并到当前资料');
       setPendingFile(undefined);
     } catch (reason) {
@@ -266,32 +275,51 @@ export function SettingsPanel({
           </button>
         </section>
 
-        <section className="settings-section">
+        <form className="settings-section" onSubmit={async event => {
+          event.preventDefault();
+          const field = exportPasswordInput.current;
+          if (busy || !field) return;
+          const password = field.value;
+          setBusy(true);
+          setExportError('');
+          try {
+            await downloadBackup(password);
+            field.value = '';
+            onNotify('JSON 备份已导出');
+          } catch (reason) {
+            setExportError(reason instanceof Error ? reason.message : '导出失败，请重试。');
+            if (!password.trim()) field.focus();
+          } finally {
+            setBusy(false);
+          }
+        }}>
           <div className="settings-section__heading">
             <Database size={18} />
-            <div><h3>JSON 备份</h3><p>导出包含全部数据、顺序和界面状态的完整备份。</p></div>
+            <div><h3>JSON 备份</h3><p>工作台资料和身份验证器账号将导出到同一文件。请妥善保管用于恢复账号的密码。</p></div>
           </div>
-          <button
-            className="settings-action"
-            disabled={busy}
-            onClick={() => {
-              setBusy(true);
-              void downloadBackup()
-                .then(() => onNotify('JSON 备份已导出'))
-                .catch((reason) => onNotify(reason instanceof Error ? reason.message : '导出失败', 'error'))
-                .finally(() => setBusy(false));
-            }}
-          >
+          <label className="field">
+            <span>验证器备份密码</span>
+            <input ref={exportPasswordInput} name="backupPassword" type="password" autoComplete="new-password"
+              aria-describedby={exportError ? 'backup-export-error' : undefined}
+              placeholder="有验证器账号时填写" onInput={() => setExportError('')} />
+          </label>
+          {exportError && <p id="backup-export-error" className="field-error" role="alert">{exportError}</p>}
+          <button type="submit" className="settings-action" disabled={busy}>
             <Download size={18} />
             <span><strong>导出备份</strong><em>下载 chihiro-backup-*.json</em></span>
           </button>
-        </section>
+        </form>
 
         <section className="settings-section">
           <div className="settings-section__heading">
             <Upload size={18} />
-            <div><h3>恢复备份</h3><p>导入前会校验格式，失败不会更改现有资料。</p></div>
+            <div><h3>恢复备份</h3><p>验证器账号随资料一起恢复。旧版备份会保留本机验证器账号。</p></div>
           </div>
+          <label className="field">
+            <span>验证器恢复密码</span>
+            <input type="password" autoComplete="off" value={restorePassword}
+              placeholder="含验证器账号时填写导出密码" onChange={event => setRestorePassword(event.target.value)} />
+          </label>
           <div className="restore-mode" role="group" aria-label="导入方式">
             <button className={mode === 'merge' ? 'is-active' : ''} onClick={() => setMode('merge')}>
               <strong>合并</strong><span>保留当前资料</span>
@@ -320,9 +348,9 @@ export function SettingsPanel({
           {pendingFile && (
             <div className="inline-warning">
               <ShieldCheck size={18} />
-              <div><strong>确认覆盖当前数据？</strong><p>将先校验 {pendingFile.name}，再以单次事务完整恢复。</p></div>
+              <div><strong>确认覆盖当前数据？</strong><p>将恢复 {pendingFile.name} 中的工作台资料。新版备份也会替换本机验证器账号列表。</p></div>
               <button className="text-button" onClick={() => setPendingFile(undefined)}>取消</button>
-              <button className="danger-button" onClick={() => void importFile(pendingFile, 'replace')}>确认覆盖</button>
+              <button className="danger-button" disabled={busy} onClick={() => void importFile(pendingFile, 'replace')}>确认覆盖</button>
             </div>
           )}
         </section>

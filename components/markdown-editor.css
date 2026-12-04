@@ -139,8 +139,9 @@
 .markdown-editor .markdown-editor__source {
   display: block;
   width: 100%;
-  min-height: 180px;
-  max-height: 40vh;
+  box-sizing: border-box;
+  min-height: 260px;
+  field-sizing: content;
   margin: 12px 0;
   padding: 12px;
   resize: vertical;
@@ -151,8 +152,6 @@
   font: 12px/1.7 ui-monospace, monospace;
   white-space: pre-wrap;
 }
-.markdown-editor__preview-label { display: block; padding-top: 8px; color: var(--md-soft); font-size: 10px; border-top: 1px solid var(--md-line); }
-.markdown-editor[data-source] .markdown-document { min-height: 100px; }
 .markdown-editor__link { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; padding: 8px 0; }
 .markdown-editor__link input { flex: 1; min-width: 100px; height: 30px; padding: 4px 8px; border: 1px solid var(--md-line); border-radius: 4px; background: transparent; color: var(--md-ink); font: inherit; font-size: 12px; }
 .markdown-editor__link > span { flex-basis: 100%; color: var(--md-accent); font-size: 11px; }

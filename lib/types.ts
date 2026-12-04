@@ -141,10 +141,11 @@ export type SearchResult =
 
 export interface ChihiroBackup {
   format: 'chihiro-backup' | 'qianxun-backup';
-  formatVersion: 1;
+  formatVersion: 1 | 2;
   appVersion: string;
   schemaVersion: number;
   exportedAt: string;
   counts: Record<string, number>;
   database: unknown;
+  authenticator?: { salt: string; iv: string; ciphertext: string } | null;
 }

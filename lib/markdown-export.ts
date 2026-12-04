@@ -32,7 +32,8 @@ async function previewDocument(root: HTMLElement, label: string) {
   const main = doc.createElement('main');
   main.className = 'markdown-editor';
   main.dataset.source = 'true';
-  main.style.maxWidth = root.getBoundingClientRect().width + 'px';
+  const width = root.getBoundingClientRect().width || root.closest('.markdown-editor')?.getBoundingClientRect().width;
+  if (width) main.style.maxWidth = width + 'px';
   const theme = getComputedStyle(root);
   for (const name of ['ink', 'soft', 'line', 'accent', 'tint', 'paper']) {
     const property = '--md-' + name;

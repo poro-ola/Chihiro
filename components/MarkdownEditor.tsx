@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { NodeSelection, type Selection } from '@tiptap/pm/state';
+import { CellSelection, findTable } from '@tiptap/pm/tables';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { Bold, CheckSquare, Code, Code2, FileCode, Printer, ImagePlus, Italic, Link2, List, ListOrdered, Minus, Quote, Strikethrough, Table2, Terminal } from 'lucide-react';
 import { exportMarkdown } from '../lib/markdown-export';
 import { CODE_LANGUAGES, cleanLegacyBlankLines, createMarkdownExtensions, hasMarkdownSyntax } from '../lib/markdown';
 import { EditorLinkPreview } from './EditorLinkPreview';
+import { MarkdownCopyButton } from './MarkdownCopyButton';
 import './markdown-editor.css';
 
 interface MarkdownEditorProps {
@@ -12,6 +15,11 @@ interface MarkdownEditorProps {
   maxLength?: number;
   label: string;
   autoFocus?: boolean;
+}
+
+function selectedTable(selection: Selection) {
+  if (selection instanceof NodeSelection && selection.node.type.name === 'table') return selection.node;
+  return findTable(selection.$from)?.node;
 }
 
 export function MarkdownEditor({ value, onChange, maxLength, label, autoFocus = false }: MarkdownEditorProps) {
@@ -39,6 +47,22 @@ export function MarkdownEditor({ value, onChange, maxLength, label, autoFocus = 
     shouldRerenderOnTransaction: false,
     editorProps: {
       attributes: { class: 'markdown-document', role: 'textbox', 'aria-label': label, 'aria-multiline': 'true' },
+      handleDOMEvents: {
+        copy(view, event): boolean {
+          const selection = view.state.selection;
+          const wholeTable = selection instanceof NodeSelection || (
+            selection instanceof CellSelection && selection.isRowSelection() && selection.isColSelection()
+          );
+          if (!wholeTable || !event.clipboardData || !editor?.markdown) return false;
+          const table = selection instanceof NodeSelection ? selection.node : selectedTable(selection);
+          if (table?.type.name !== 'table') return false;
+          const markdown = editor.markdown.serialize(table.toJSON()).trim();
+          event.clipboardData.setData('text/plain', markdown);
+          event.clipboardData.setData('text/markdown', markdown);
+          event.preventDefault();
+          return true;
+        },
+      },
       handlePaste: (view, event): boolean => {
         const markdown = event.clipboardData?.getData('text/markdown') || event.clipboardData?.getData('text/x-markdown');
         const text = event.clipboardData?.getData('text/plain') || markdown;
@@ -72,11 +96,15 @@ export function MarkdownEditor({ value, onChange, maxLength, label, autoFocus = 
     } : null,
   });
 
-  useEffect(() => {
+  const syncEditor = useCallback(() => {
     if (!editor || value === lastValue.current) return;
     lastValue.current = value;
     editor.chain().setMeta('markdownSource', true).setContent(value, { contentType: 'markdown', emitUpdate: false }).run();
   }, [editor, value]);
+
+  useEffect(() => {
+    if (!sourceMode) syncEditor();
+  }, [sourceMode, syncEditor]);
 
   const toggleSource = () => {
     if (!editor) return;
@@ -85,6 +113,7 @@ export function MarkdownEditor({ value, onChange, maxLength, label, autoFocus = 
       const source = cleanLegacyBlankLines(value, editor.markdown);
       if (source !== value) onChange(source);
     }
+    if (!next) syncEditor();
     sourceModeRef.current = next;
     setSourceMode(next);
     setLinkOpen(false);
@@ -99,6 +128,7 @@ export function MarkdownEditor({ value, onChange, maxLength, label, autoFocus = 
     setExporting(true);
     setExportError('');
     try {
+      if (sourceMode) syncEditor();
       await exportMarkdown(editor.view.dom, label, format);
     } catch (error) {
       setExportError(error instanceof Error ? error.message : '导出失败，请重试。');
@@ -172,6 +202,11 @@ export function MarkdownEditor({ value, onChange, maxLength, label, autoFocus = 
 
         {!sourceMode && editor && active?.table && (
           <div className="markdown-editor__context" role="toolbar" aria-label="表格工具">
+            <MarkdownCopyButton label="复制表格 Markdown" getText={() => {
+              const table = selectedTable(editor.state.selection);
+              if (!table || !editor.markdown) throw new Error('未选中表格');
+              return editor.markdown.serialize(table.toJSON()).trim();
+            }} />
             {[
               { title: '下方插入行', run: () => editor.chain().focus().addRowAfter().run() },
               { title: '右侧插入列', run: () => editor.chain().focus().addColumnAfter().run() },
@@ -231,9 +266,7 @@ export function MarkdownEditor({ value, onChange, maxLength, label, autoFocus = 
         <textarea className="markdown-editor__source" value={value} maxLength={maxLength} aria-label={`${label} Markdown 源码`}
           spellCheck={false} autoFocus onChange={(event) => onChange(event.target.value)} />
       )}
-      {sourceMode && <span className="markdown-editor__preview-label">实时预览</span>}
-      <EditorLinkPreview editor={editor} sourceMode={sourceMode} maxLength={maxLength}
-        onMarkdownChange={(next) => { lastValue.current = next; onChangeRef.current(next); }}>
+      <EditorLinkPreview editor={editor} sourceMode={sourceMode} maxLength={maxLength}>
         <EditorContent editor={editor} className="markdown-editor__content" />
       </EditorLinkPreview>
     </div>

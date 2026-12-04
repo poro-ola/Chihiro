@@ -1,3 +1,4 @@
+import { base64ToBytes, bytesToBase64, deriveEncryptionKey } from './encryption';
 import { db, ensureSeedData, SCHEMA_VERSION } from './db';
 import type {
   BoardItem,
@@ -124,39 +125,9 @@ function stableStringify(value: unknown): string {
   return JSON.stringify(value);
 }
 
-function bytesToBase64(bytes: Uint8Array) {
-  let binary = '';
-  for (let index = 0; index < bytes.length; index += 1) binary += String.fromCharCode(bytes[index] ?? 0);
-  return btoa(binary);
-}
-
-function base64ToBytes(value: string) {
-  const binary = atob(value);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
-  return bytes;
-}
-
 async function sha256(value: string) {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
   return bytesToBase64(new Uint8Array(hash));
-}
-
-async function deriveEncryptionKey(passphrase: string, salt: Uint8Array, iterations: number) {
-  const material = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(passphrase),
-    'PBKDF2',
-    false,
-    ['deriveKey'],
-  );
-  return crypto.subtle.deriveKey(
-    { name: 'PBKDF2', hash: 'SHA-256', salt: Uint8Array.from(salt).buffer, iterations },
-    material,
-    { name: 'AES-GCM', length: 256 },
-    false,
-    ['encrypt', 'decrypt'],
-  );
 }
 
 function snapshotContent(snapshot: ChihiroSyncSnapshot) {

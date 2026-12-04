@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { getMarkRange, type Editor, type Range } from '@tiptap/core';
 import type { Transaction } from '@tiptap/pm/state';
 import { ArrowUpRight, Pencil } from 'lucide-react';
+import { MarkdownCopyButton } from './MarkdownCopyButton';
 
 interface LinkPreview {
   anchor: HTMLAnchorElement;
@@ -9,11 +10,10 @@ interface LinkPreview {
   text: string;
 }
 
-export function EditorLinkPreview({ editor, sourceMode, maxLength, onMarkdownChange, children }: {
+export function EditorLinkPreview({ editor, sourceMode, maxLength, children }: {
   editor: Editor | null;
   sourceMode: boolean;
   maxLength?: number;
-  onMarkdownChange: (value: string) => void;
   children: ReactNode;
 }) {
   const [preview, setPreview] = useState<LinkPreview>();
@@ -118,8 +118,6 @@ export function EditorLinkPreview({ editor, sourceMode, maxLength, onMarkdownCha
     const command = editor.chain().setTextSelection({ from, to });
     if (href) command.setLink({ href }).run();
     else command.unsetLink().run();
-    // Readonly source previews still allow explicit edits through this control.
-    if (sourceMode) onMarkdownChange(editor.isEmpty ? '' : editor.getMarkdown());
     dismiss();
   };
 
@@ -173,7 +171,7 @@ export function EditorLinkPreview({ editor, sourceMode, maxLength, onMarkdownCha
   }, [preview, editing, error, dismiss]);
 
   return (
-    <div className="markdown-editor__link-surface"
+    <div className="markdown-editor__link-surface" hidden={sourceMode}
       onPointerOver={(event) => showLink(event.target)}
       onPointerOut={(event) => {
         const anchor = event.target instanceof Element ? event.target.closest('.markdown-document a[href]') : null;
@@ -199,7 +197,7 @@ export function EditorLinkPreview({ editor, sourceMode, maxLength, onMarkdownCha
         }
       }}>
       {children}
-      {preview && (
+      {!sourceMode && preview && (
         <div ref={popoverRef} popover="manual" className="markdown-link-preview" role="dialog" aria-label="链接预览"
           onPointerEnter={keepOpen} onPointerLeave={dismissSoon} onFocus={keepOpen}>
           {editing ? (
@@ -224,6 +222,8 @@ export function EditorLinkPreview({ editor, sourceMode, maxLength, onMarkdownCha
               <strong>{preview.text}</strong>
               <span>{preview.href}</span>
             </div>
+            <MarkdownCopyButton key={preview.href} label="复制链接地址" iconOnly
+              getText={() => preview.anchor.getAttribute('href') || preview.href} />
             <button className="markdown-link-preview__action" type="button" aria-label="编辑链接" title="编辑链接"
               onMouseDown={(event) => event.preventDefault()} onClick={beginEdit}>
               <Pencil size={15} aria-hidden="true" />

@@ -84,7 +84,15 @@ function accountIdentity(otp: TOTP) {
   return JSON.stringify([otp.issuer, otp.label, otp.algorithm, otp.digits, otp.period, otp.secret.base32]);
 }
 
-export async function importAccounts(parsed: TOTP[]) {
+export async function importAccounts(parsed: TOTP[], mode: 'merge' | 'replace' = 'merge') {
+  if (mode === 'replace') {
+    const records = await Promise.all(parsed.map(encryptAccount));
+    return vault.transaction('rw', accounts, async () => {
+      await accounts.clear();
+      await accounts.bulkAdd(records);
+      return { added: records.length, skipped: 0 };
+    });
+  }
   const unique = new Map(parsed.map(otp => [accountIdentity(otp), otp]));
   const candidates = await Promise.all(Array.from(unique, async ([identity, otp]) => ({
     identity, record: await encryptAccount(otp),

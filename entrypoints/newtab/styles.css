@@ -2091,7 +2091,8 @@ kbd {
   overflow-wrap: anywhere;
 }
 
-.markdown-detail .markdown-editor:not([data-source]) .markdown-document {
+.markdown-detail .markdown-editor .markdown-document,
+.markdown-detail .markdown-editor .markdown-editor__source {
   min-height: max(260px, calc(100dvh - 260px));
 }
 
