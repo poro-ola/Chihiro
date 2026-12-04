@@ -431,6 +431,9 @@ function SortableCollection({
               open={archiveOpen}
               highlightedItemId={highlightedItemId}
               onOpenChange={onArchiveOpenChange}
+              onEditNote={onEditNote}
+              onEditRequest={onEditRequest}
+              onEditBookmarkNote={onEditBookmarkNote}
               onRestore={onRestoreArchivedItem}
               onDelete={onDeleteItem}
             />
@@ -441,12 +444,17 @@ function SortableCollection({
   );
 }
 
+type ArchiveOpenActions = Pick<BoardProps, 'onEditNote' | 'onEditRequest' | 'onEditBookmarkNote'>;
+
 function ArchivedItemRow({
   item,
   highlighted,
+  onEditNote,
+  onEditRequest,
+  onEditBookmarkNote,
   onRestore,
   onDelete,
-}: {
+}: ArchiveOpenActions & {
   item: BoardItem;
   highlighted: boolean;
   onRestore: (item: BoardItem) => void;
@@ -487,19 +495,31 @@ function ArchivedItemRow({
       id={`item-${item.id}`}
       className={`archive-item ${highlighted ? 'is-highlighted' : ''}`}
     >
-      {item.type === 'bookmark' ? (
-        <button
-          className="archive-item__main"
-          onClick={() => void openBookmark(item.url)}
-          title={`${item.title}\n${item.url}`}
-        >
-          {copy}
-          <TestDomainBadge url={item.url} />
-        </button>
-      ) : (
-        <div className="archive-item__main">{copy}</div>
-      )}
+      <button
+        type="button"
+        className="archive-item__main"
+        onClick={(event) => {
+          if (item.type === 'bookmark') void openBookmark(item.url);
+          else if (item.type === 'note') onEditNote(item, detailOrigin(event));
+          else onEditRequest(item);
+        }}
+        title={item.type === 'bookmark' ? `${item.title}\n${item.url}` : item.type === 'note' ? '查看记事' : '查看并执行请求'}
+      >
+        {copy}
+        {item.type === 'bookmark' && <TestDomainBadge url={item.url} />}
+      </button>
       <div className="archive-item__actions">
+        {item.type === 'bookmark' && item.note && (
+          <button
+            type="button"
+            className="icon-button"
+            onClick={(event) => onEditBookmarkNote(item, detailOrigin(event))}
+            aria-label="查看书签备注"
+            title="查看书签备注"
+          >
+            <MessageSquareText size={14} />
+          </button>
+        )}
         <button className="icon-button" onClick={() => onRestore(item)} aria-label="恢复卡片" title="恢复到原集合">
           <ArchiveRestore size={15} />
         </button>
@@ -517,9 +537,12 @@ function ArchiveShelf({
   open,
   highlightedItemId,
   onOpenChange,
+  onEditNote,
+  onEditRequest,
+  onEditBookmarkNote,
   onRestore,
   onDelete,
-}: {
+}: ArchiveOpenActions & {
   collection: Collection;
   items: BoardItem[];
   open: boolean;
@@ -560,6 +583,9 @@ function ArchiveShelf({
                 key={item.id}
                 item={item}
                 highlighted={item.id === highlightedItemId}
+                onEditNote={onEditNote}
+                onEditRequest={onEditRequest}
+                onEditBookmarkNote={onEditBookmarkNote}
                 onRestore={onRestore}
                 onDelete={onDelete}
               />

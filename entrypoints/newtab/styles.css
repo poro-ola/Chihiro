@@ -1224,13 +1224,12 @@ kbd {
   text-align: center;
 }
 
-.bookmark-card__main:has(.test-domain-badge) + .board-item__actions,
-.archive-item__main:has(.test-domain-badge) + .archive-item__actions {
+.bookmark-card__main:has(.test-domain-badge) + .board-item__actions {
   right: 38px;
 }
 
-.archive-item__main:has(.test-domain-badge) {
-  padding-right: 102px;
+.archive-item__main:has(.test-domain-badge) + .archive-item__actions {
+  margin-right: 38px;
 }
 
 .board-item__actions {
@@ -1607,7 +1606,7 @@ kbd {
   flex: 1;
   align-items: center;
   gap: 9px;
-  padding: 9px 72px 9px 10px;
+  padding: 9px 6px 9px 10px;
   border: 0;
   color: inherit;
   background: transparent;
@@ -1663,12 +1662,10 @@ kbd {
 }
 
 .archive-item__actions {
-  position: absolute;
-  top: 50%;
-  right: 8px;
   display: flex;
+  align-self: center;
   gap: 2px;
-  transform: translateY(-50%);
+  margin-right: 8px;
 }
 
 .archive-item__actions .icon-button {
