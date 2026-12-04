@@ -330,9 +330,9 @@ export function SettingsPanel({
         <section className="settings-section settings-section--danger">
           <div className="settings-section__heading">
             <Trash2 size={18} />
-            <div><h3>清空本地数据</h3><p>删除所有工作区、集合、书签、记事和设置。</p></div>
+            <div><h3>清空工作台数据</h3><p>删除所有工作区、集合、资料、提醒和设置。验证器账号请在身份验证器中单独移除。</p></div>
           </div>
-          <button className="danger-outline-button" onClick={onRequestClear}>清空全部数据</button>
+          <button className="danger-outline-button" onClick={onRequestClear}>清空工作台数据</button>
         </section>
       </aside>
     </div>

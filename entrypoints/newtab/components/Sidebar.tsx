@@ -12,6 +12,7 @@ import {
   Plus,
   Search,
   Settings,
+  ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import type { Workspace } from '../../../lib/types';
@@ -27,6 +28,7 @@ interface SidebarProps {
   onOpenSearch: () => void;
   onOpenSettings: () => void;
   onOpenReminders: () => void;
+  onOpenAuthenticator: () => void;
   onToggleCollapsed: () => void;
   reminderCount: number;
 }
@@ -151,6 +153,7 @@ export function Sidebar({
   onOpenSearch,
   onOpenSettings,
   onOpenReminders,
+  onOpenAuthenticator,
   onToggleCollapsed,
   reminderCount,
 }: SidebarProps) {
@@ -280,6 +283,16 @@ export function Sidebar({
       </div>
 
       <div className="sidebar-spacer" />
+      <button className="sidebar-reminders" onClick={onOpenAuthenticator} title="身份验证器" aria-label="身份验证器">
+        <span className="sidebar-reminders__icon"><ShieldCheck size={18} /></span>
+        {!collapsed && (
+          <span className="sidebar-reminders__copy">
+            <strong>身份验证器</strong>
+            <em>动态验证码</em>
+          </span>
+        )}
+      </button>
+      <hr className="sidebar-divider" aria-hidden="true" />
       <button className="sidebar-reminders" onClick={onOpenReminders} title={reminderCount > 0 ? `${reminderCount} 个提醒需要处理` : '提醒'}>
         <span className="sidebar-reminders__icon">
           <BellRing size={18} />
@@ -292,6 +305,7 @@ export function Sidebar({
           </span>
         )}
       </button>
+      <hr className="sidebar-divider" aria-hidden="true" />
       {!collapsed && (
         <div className="local-badge">
           <Archive size={16} />

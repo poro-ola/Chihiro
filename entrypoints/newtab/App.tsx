@@ -69,6 +69,7 @@ import { OpenTabsPanel } from './components/OpenTabsPanel';
 import { RemindersPanel } from './components/RemindersPanel';
 import { SearchPalette } from './components/SearchPalette';
 import { SettingsPanel } from './components/SettingsPanel';
+import { AuthenticatorPanel } from './components/AuthenticatorPanel';
 import { Sidebar } from './components/Sidebar';
 
 type Toast = {
@@ -111,6 +112,7 @@ function App() {
   const flushDetail = useRef<() => Promise<boolean>>(null);
   const [requestDialog, setRequestDialog] = useState<RequestItem>();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [authenticatorOpen, setAuthenticatorOpen] = useState(false);
   const [remindersOpen, setRemindersOpen] = useState(false);
   const [today, setToday] = useState(() => dateKey());
   const [searchOpen, setSearchOpen] = useState(false);
@@ -552,6 +554,7 @@ function App() {
           }}
           onOpenSearch={() => setSearchOpen(true)}
           onOpenSettings={() => setSettingsOpen(true)}
+          onOpenAuthenticator={() => setAuthenticatorOpen(true)}
           onOpenReminders={() => setRemindersOpen(true)}
           onToggleCollapsed={() => void updateAppSetting('leftPanelCollapsed', !(settings?.leftPanelCollapsed || false))}
           reminderCount={alertingReminderCount}
@@ -655,6 +658,7 @@ function App() {
         onConfirm={confirm?.onConfirm || (() => undefined)}
       />
 
+      {authenticatorOpen && <AuthenticatorPanel onClose={() => setAuthenticatorOpen(false)} />}
       <SettingsPanel
         open={settingsOpen}
         counts={{ workspaces: workspaces.length, collections: collections.length, items: items.length, reminders: reminders.length }}
@@ -666,7 +670,7 @@ function App() {
           notify(compactMode ? '已切换为紧凑模式' : '已切换为标准模式');
         }}
         onRequestClear={() => setConfirm({
-          title: '清空全部本地数据？',
+          title: '清空工作台数据？',
           description: '所有工作区、集合、书签、记事、提醒和设置都会被删除。请先导出 JSON 备份。',
           confirmLabel: '清空数据',
           onConfirm: async () => {
@@ -674,7 +678,7 @@ function App() {
             await clearAllData();
             setConfirm(undefined);
             setSettingsOpen(false);
-            notify('本地数据已清空');
+            notify('工作台数据已清空');
           },
         })}
       />

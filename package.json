@@ -2,7 +2,7 @@
   "name": "chihiro",
   "description": "把当前标签、书签和记事整理进一个本地优先的资料工作台。",
   "private": true,
-  "version": "0.2.3",
+  "version": "0.2.4",
   "type": "module",
   "scripts": {
     "dev": "wxt",
@@ -41,6 +41,7 @@
     "dexie-react-hooks": "^4.4.0",
     "lowlight": "^3.3.0",
     "lucide-react": "^1.31.0",
+    "otpauth": "^9.6.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4"
   },
