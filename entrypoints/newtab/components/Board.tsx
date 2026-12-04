@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { openBookmark } from '../../../lib/browser-tabs';
+import { PublicIpv4 } from './PublicIpv4';
 import type {
   BoardItem,
   BookmarkItem,
@@ -46,6 +47,7 @@ function detailOrigin(event: MouseEvent<HTMLButtonElement>): DetailOrigin {
 }
 
 interface BoardProps {
+  onNotify: (message: string, tone?: 'success' | 'error') => void;
   hidden: boolean;
   workspace?: Workspace;
   collections: Collection[];
@@ -570,6 +572,7 @@ function ArchiveShelf({
 }
 
 export function Board({
+  onNotify,
   hidden,
   workspace,
   collections,
@@ -646,9 +649,12 @@ export function Board({
             <button type="submit" className="small-primary">创建</button>
           </form>
         ) : (
-          <button className="primary-button" onClick={() => setAdding(true)}>
-            <Plus size={17} /> 新建集合
-          </button>
+          <div className="board-header__actions">
+            <PublicIpv4 onNotify={onNotify} />
+            <button className="primary-button" onClick={() => setAdding(true)}>
+              <Plus size={17} /> 新建集合
+            </button>
+          </div>
         )}
       </header>
 

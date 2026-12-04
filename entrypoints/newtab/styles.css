@@ -759,10 +759,45 @@ kbd {
   min-height: 116px;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
   padding: 25px clamp(24px, 4vw, 58px) 20px;
   border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--paper) 94%, transparent);
   backdrop-filter: blur(12px);
+}
+
+.board-header__actions,
+.public-ipv4 {
+  display: flex;
+  align-items: center;
+}
+
+.board-header__actions {
+  margin-left: auto;
+  gap: 12px;
+}
+
+.public-ipv4 {
+  color: var(--ink-soft);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.public-ipv4__address {
+  margin: 0 4px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.public-ipv4 .icon-button {
+  width: 28px;
+  height: 30px;
+}
+
+.public-ipv4 .icon-button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .board-header h1 {

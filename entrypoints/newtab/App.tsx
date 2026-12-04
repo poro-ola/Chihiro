@@ -558,6 +558,7 @@ function App() {
         />
 
         <Board
+          onNotify={notify}
           hidden={Boolean(detail)}
           workspace={activeWorkspace}
           collections={activeCollections}
