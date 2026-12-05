@@ -5,7 +5,8 @@ import {
   type ContentNotesResponse,
   type ContentNotesSnapshot,
 } from '../lib/content-notes';
-import { db, ensureSeedData, updateBookmarkNote } from '../lib/db';
+import { db, ensureSeedData, prepareUrl, slackAddress, updateBookmarkNote } from '../lib/db';
+import { REFERENCE_OPEN, REFERENCE_SEARCH, contactOptions, itemLabel, itemOptions, type ReferenceMessage } from '../lib/references';
 import { CURL_MESSAGE, executeCurl, type CurlExecutionResult } from '../lib/curl';
 import { createCurlFetch } from '../lib/curl-transport';
 import {
@@ -30,6 +31,33 @@ const CONTENT_NOTE_REQUEST_TYPES = [
 ] as string[];
 const CLOUD_SYNC_REQUEST_TYPES = Object.values(CLOUD_SYNC_MESSAGE) as string[];
 const CLOUD_SYNC_ALARM = 'chihiro-cloud-sync';
+
+async function handleReference(message: ReferenceMessage) {
+  if (message.group !== 'contact' && message.group !== 'item') throw new Error('未知引用类型');
+  if (message.type === REFERENCE_SEARCH) {
+    const query = message.query.trim().toLowerCase();
+    if (message.group === 'contact') return contactOptions(await db.contacts.orderBy('nickname').toArray(), query).slice(0, 60);
+    const [items, collections, workspaces] = await Promise.all([
+      db.items.orderBy('updatedAt').reverse().toArray(), db.collections.toArray(), db.workspaces.toArray(),
+    ]);
+    const names = new Map(workspaces.map((w) => [w.id, w.name]));
+    const paths = new Map(collections.map((c) => [c.id, [names.get(c.workspaceId), c.name].filter(Boolean).join(' / ')]));
+    return itemOptions(items, query, paths).slice(0, 60);
+  }
+  if (message.group === 'contact') {
+    const contact = await db.contacts.get(message.id);
+    if (!contact) throw new Error('这位联系人已删除');
+    await browser.tabs.create({ url: slackAddress(contact.slackUrl) });
+    return null;
+  }
+  const item = await db.items.get(message.id);
+  if (!item) throw new Error('这张资料卡片已删除');
+  if (item.type === 'bookmark') {
+    await browser.tabs.create({ url: prepareUrl(item.url) });
+    return null;
+  }
+  return { id: item.id, kind: item.type, label: itemLabel(item), content: item.type === 'note' ? item.content : item.command };
+}
 
 async function getPageNotes(url: string): Promise<ContentNotesSnapshot> {
   await ensureSeedData();
@@ -98,6 +126,11 @@ async function handleCloudSyncMessage(message: CloudSyncRequest): Promise<CloudS
 export default defineBackground(() => {
   const curlFetch = createCurlFetch(browser.runtime.id, browser.declarativeNetRequest);
   browser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (message?.type === REFERENCE_SEARCH || message?.type === REFERENCE_OPEN) {
+      void handleReference(message).then((data) => sendResponse({ ok: true, data }),
+        (reason) => sendResponse({ ok: false, error: reason instanceof Error ? reason.message : '无法读取引用' }));
+      return true;
+    }
     if (message && typeof message === 'object' && message.type === CURL_MESSAGE.execute) {
       void executeCurl(typeof message.command === 'string' ? message.command : '', curlFetch)
         .then((result: CurlExecutionResult) => sendResponse(result));

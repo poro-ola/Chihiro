@@ -12,6 +12,7 @@ import { common, createLowlight } from 'lowlight';
 import Paragraph from '@tiptap/extension-paragraph';
 import { CurlRequest } from './curl-request';
 import { FlowchartPreview } from './flowchart-preview';
+import { MarkdownReference } from './markdown-reference';
 
 const lowlight = createLowlight(common);
 
@@ -151,6 +152,7 @@ export function createMarkdownExtensions(maxLength = Infinity, placeholder = 'å†
       link: { openOnClick: false, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' } },
     }),
     MarkdownParagraph,
+    MarkdownReference,
     CurlRequest,
     FlowchartPreview,
     MarkdownCodeBlock.configure({ lowlight, defaultLanguage: 'plaintext' }),

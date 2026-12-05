@@ -6,6 +6,7 @@ import type {
 } from './types';
 
 export const REMINDER_TITLE_MAX_LENGTH = 80;
+export const reminderKindLabels: Record<ReminderKind, string> = { todo: '待办', event: '时间节点', anniversary: '纪念日' };
 export const REMINDER_ADVANCE_DAYS_MAX = 90;
 export const LUNAR_YEAR_MIN = 1900;
 export const LUNAR_YEAR_MAX = 2100;

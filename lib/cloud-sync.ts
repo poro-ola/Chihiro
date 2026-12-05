@@ -6,6 +6,7 @@ import type {
   DeletedEntity,
   DeletedEntityType,
   Reminder,
+  Contact,
   Workspace,
 } from './types';
 import type { CloudSyncStatus } from './cloud-sync-messages';
@@ -36,6 +37,7 @@ export interface ChihiroSyncSnapshot {
   collections: Collection[];
   items: BoardItem[];
   reminders?: Reminder[];
+  contacts?: Contact[];
   deletedEntities: DeletedEntity[];
 }
 
@@ -135,6 +137,7 @@ function snapshotContent(snapshot: ChihiroSyncSnapshot) {
     workspaces: [...snapshot.workspaces].sort((left, right) => left.id.localeCompare(right.id)),
     collections: [...snapshot.collections].sort((left, right) => left.id.localeCompare(right.id)),
     items: [...snapshot.items].sort((left, right) => left.id.localeCompare(right.id)),
+    ...(snapshot.contacts ? { contacts: [...snapshot.contacts].sort((a, b) => a.id.localeCompare(b.id)) } : {}),
     ...(snapshot.reminders
       ? { reminders: [...snapshot.reminders].sort((left, right) => left.id.localeCompare(right.id)) }
       : {}),
@@ -185,8 +188,13 @@ function assertSnapshot(value: unknown): asserts value is ChihiroSyncSnapshot {
   const collections = candidate.collections as Collection[];
   const items = candidate.items as BoardItem[];
   const reminders = candidate.reminders ?? [];
+  const contacts = candidate.contacts ?? [];
+  if (!Array.isArray(contacts) || contacts.some((c) =>
+    !c || ![c.nickname, c.email, c.slackUrl, c.note].every((field) => typeof field === 'string'))) {
+    throw new Error('云端快照包含无效联系人');
+  }
   const deletedEntities = candidate.deletedEntities as DeletedEntity[];
-  if (workspaces.length + collections.length + items.length + reminders.length + deletedEntities.length > 100_000) {
+  if (workspaces.length + collections.length + items.length + reminders.length + contacts.length + deletedEntities.length > 100_000) {
     throw new Error('云端快照记录数超出限制');
   }
   const validEntity = (entry: { id?: unknown; updatedAt?: unknown }) =>
@@ -194,7 +202,7 @@ function assertSnapshot(value: unknown): asserts value is ChihiroSyncSnapshot {
     entry.id.length > 0 &&
     typeof entry.updatedAt === 'string' &&
     !Number.isNaN(Date.parse(entry.updatedAt));
-  if (![...workspaces, ...collections, ...items, ...reminders].every(validEntity)) {
+  if (![...workspaces, ...collections, ...items, ...reminders, ...contacts].every(validEntity)) {
     throw new Error('云端快照包含无效实体');
   }
   const workspaceIds = new Set(workspaces.map((entry) => entry.id));
@@ -207,6 +215,7 @@ function assertSnapshot(value: unknown): asserts value is ChihiroSyncSnapshot {
     collectionIds.size !== collections.length ||
     itemIds.size !== items.length ||
     reminderIds.size !== reminders.length ||
+    new Set(contacts.map((entry) => entry.id)).size !== contacts.length ||
     deletedKeys.size !== deletedEntities.length
   ) {
     throw new Error('云端快照包含重复实体');
@@ -218,7 +227,7 @@ function assertSnapshot(value: unknown): asserts value is ChihiroSyncSnapshot {
     throw new Error('云端快照包含无效资料关系');
   }
   if (deletedEntities.some((entry) =>
-    !['workspace', 'collection', 'item', 'reminder'].includes(entry.entityType) ||
+    !['workspace', 'collection', 'item', 'reminder', 'contact'].includes(entry.entityType) ||
     entry.key !== `${entry.entityType}:${entry.entityId}` ||
     Number.isNaN(Date.parse(entry.deletedAt)))) {
     throw new Error('云端快照包含无效删除记录');
@@ -258,11 +267,12 @@ async function decryptSnapshot(envelope: EncryptedSyncEnvelope, passphrase: stri
 
 async function createLocalSnapshot(deviceId: string): Promise<ChihiroSyncSnapshot> {
   await ensureSeedData();
-  const [workspaces, collections, items, reminders, deletedEntities] = await Promise.all([
+  const [workspaces, collections, items, reminders, contacts, deletedEntities] = await Promise.all([
     db.workspaces.toArray(),
     db.collections.toArray(),
     db.items.toArray(),
     db.reminders.toArray(),
+    db.contacts.toArray(),
     db.deletedEntities.toArray(),
   ]);
   return {
@@ -275,6 +285,7 @@ async function createLocalSnapshot(deviceId: string): Promise<ChihiroSyncSnapsho
     collections,
     items,
     reminders,
+    contacts,
     deletedEntities,
   };
 }
@@ -283,6 +294,7 @@ function entityTable(entityType: DeletedEntityType) {
   if (entityType === 'workspace') return db.workspaces;
   if (entityType === 'collection') return db.collections;
   if (entityType === 'item') return db.items;
+  if (entityType === 'contact') return db.contacts;
   return db.reminders;
 }
 
@@ -302,7 +314,7 @@ async function mergeRemoteSnapshot(remote: ChihiroSyncSnapshot) {
     localCollections[0]?.name === '收件箱' &&
     localCollections[0]?.workspaceId === localWorkspaces[0]?.id;
 
-  await db.transaction('rw', [db.workspaces, db.collections, db.items, db.reminders, db.deletedEntities], async () => {
+  await db.transaction('rw', [db.workspaces, db.collections, db.items, db.reminders, db.contacts, db.deletedEntities], async () => {
     if (pristineSeed && (remote.workspaces.length > 0 || remote.collections.length > 0 || remote.items.length > 0)) {
       await db.workspaces.clear();
       await db.collections.clear();
@@ -317,7 +329,7 @@ async function mergeRemoteSnapshot(remote: ChihiroSyncSnapshot) {
 
     const mergeEntries = async <T extends { id: string; updatedAt: string }>(
       entityType: DeletedEntityType,
-      table: typeof db.workspaces | typeof db.collections | typeof db.items | typeof db.reminders,
+      table: typeof db.workspaces | typeof db.collections | typeof db.items | typeof db.reminders | typeof db.contacts,
       entries: T[],
     ) => {
       for (const entry of entries) {
@@ -334,6 +346,7 @@ async function mergeRemoteSnapshot(remote: ChihiroSyncSnapshot) {
     await mergeEntries('collection', db.collections, remote.collections);
     await mergeEntries('item', db.items, remote.items);
     await mergeEntries('reminder', db.reminders, remote.reminders ?? []);
+    await mergeEntries('contact', db.contacts, remote.contacts ?? []);
   });
   await ensureSeedData();
 }

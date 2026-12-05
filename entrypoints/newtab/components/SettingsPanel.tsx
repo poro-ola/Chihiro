@@ -23,7 +23,7 @@ import {
 
 interface SettingsPanelProps {
   open: boolean;
-  counts: { workspaces: number; collections: number; items: number; reminders: number };
+  counts: { workspaces: number; collections: number; items: number; reminders: number; contacts: number };
   compactMode: boolean;
   onClose: () => void;
   onNotify: (message: string, tone?: 'success' | 'error') => void;
@@ -117,6 +117,7 @@ export function SettingsPanel({
             <span><b>{counts.collections}</b> 集合</span>
             <span><b>{counts.items}</b> 条资料</span>
             <span><b>{counts.reminders}</b> 个提醒</span>
+            <span><b>{counts.contacts}</b> 位联系人</span>
           </div>
         </section>
 
@@ -295,7 +296,7 @@ export function SettingsPanel({
         }}>
           <div className="settings-section__heading">
             <Database size={18} />
-            <div><h3>JSON 备份</h3><p>工作台资料和身份验证器账号将导出到同一文件。请妥善保管用于恢复账号的密码。</p></div>
+            <div><h3>JSON 备份</h3><p>工作台资料、联系人和提醒保存在同一份备份中。身份验证器账号使用备份密码加密。</p></div>
           </div>
           <label className="field">
             <span>验证器备份密码</span>
@@ -313,7 +314,7 @@ export function SettingsPanel({
         <section className="settings-section">
           <div className="settings-section__heading">
             <Upload size={18} />
-            <div><h3>恢复备份</h3><p>验证器账号随资料一起恢复。旧版备份会保留本机验证器账号。</p></div>
+            <div><h3>恢复备份</h3><p>联系人、提醒和验证器账号随资料一起恢复。旧版备份会保留本机验证器账号。</p></div>
           </div>
           <label className="field">
             <span>验证器恢复密码</span>
@@ -358,7 +359,7 @@ export function SettingsPanel({
         <section className="settings-section settings-section--danger">
           <div className="settings-section__heading">
             <Trash2 size={18} />
-            <div><h3>清空工作台数据</h3><p>删除所有工作区、集合、资料、提醒和设置。验证器账号请在身份验证器中单独移除。</p></div>
+            <div><h3>清空工作台数据</h3><p>删除所有工作区、集合、资料、联系人、提醒和设置。验证器账号请在身份验证器中单独移除。</p></div>
           </div>
           <button className="danger-outline-button" onClick={onRequestClear}>清空工作台数据</button>
         </section>

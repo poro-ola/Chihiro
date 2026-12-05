@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, Folder, Link2, PanelsTopLeft, Search, StickyNote, Terminal, X } from 'lucide-react';
+import { ArrowUpRight, BellRing, BookUser, Folder, Link2, PanelsTopLeft, Search, StickyNote, Terminal, X } from 'lucide-react';
 import type { SearchCategory, SearchResult } from '../../../lib/types';
 
 interface SearchPaletteProps {
@@ -20,9 +20,13 @@ const categories: { id: SearchCategory; label: string }[] = [
   { id: 'request', label: '请求' },
   { id: 'collection', label: '集合' },
   { id: 'tab', label: '当前标签' },
+  { id: 'contact', label: '联系人' },
+  { id: 'reminder', label: '提醒' },
 ];
 
 function ResultIcon({ type }: { type: SearchResult['type'] }) {
+  if (type === 'contact') return <BookUser size={17} />;
+  if (type === 'reminder') return <BellRing size={17} />;
   if (type === 'bookmark') return <Link2 size={17} />;
   if (type === 'note') return <StickyNote size={17} />;
   if (type === 'request') return <Terminal size={17} />;
@@ -58,7 +62,7 @@ export function SearchPalette({
 }: SearchPaletteProps) {
   const [selectedIndex, setSelectedIndex] = useState(0);
 
-  useEffect(() => setSelectedIndex(0), [category, query]);
+  useEffect(() => setSelectedIndex(0), [open, category, query]);
 
   useEffect(() => {
     if (!open) return;
@@ -79,12 +83,14 @@ export function SearchPalette({
           <input
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
-            placeholder="搜索标题、网址、记事或当前标签…"
+            aria-label="搜索关键词"
+            placeholder="搜索资料、标签页、联系人或提醒…"
             autoFocus
             onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
               if (event.key === 'ArrowDown') {
                 event.preventDefault();
-                setSelectedIndex((index) => Math.min(index + 1, results.length - 1));
+                setSelectedIndex((index) => Math.max(0, Math.min(index + 1, results.length - 1)));
               }
               if (event.key === 'ArrowUp') {
                 event.preventDefault();
@@ -101,7 +107,7 @@ export function SearchPalette({
 
         <nav className="search-categories" aria-label="搜索分类">
           {categories.map((entry) => (
-            <button key={entry.id} className={category === entry.id ? 'is-active' : ''} onClick={() => onCategoryChange(entry.id)}>
+            <button key={entry.id} aria-pressed={category === entry.id} className={category === entry.id ? 'is-active' : ''} onClick={() => onCategoryChange(entry.id)}>
               {entry.label}
             </button>
           ))}
@@ -125,7 +131,7 @@ export function SearchPalette({
                   <span><Highlight text={result.subtitle} query={query} /></span>
                 </span>
                 <span className="search-result__type">
-                  {result.type === 'bookmark' ? '书签' : result.type === 'note' ? '记事' : result.type === 'request' ? '请求' : result.type === 'collection' ? '集合' : '标签'}
+                  {categories.find((category) => category.id === result.type)?.label}
                 </span>
                 <ArrowUpRight size={15} />
               </button>
@@ -134,7 +140,6 @@ export function SearchPalette({
             <div className="search-empty">
               <Search size={24} />
               <h3>没有找到匹配内容</h3>
-              <p>换一个标题、域名或记事关键词试试。</p>
             </div>
           )}
         </div>

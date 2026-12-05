@@ -1,11 +1,31 @@
 import { describe, expect, test } from 'bun:test';
 import { MarkdownManager } from '@tiptap/markdown';
 import { getSchema } from '@tiptap/core';
+import { referenceMarkdown, mentionAtCursor } from '../lib/references';
 import { cleanLegacyBlankLines, createMarkdownExtensions, findMarkdownImageInput, hasMarkdownSyntax } from '../lib/markdown';
 
 describe('shared Tiptap Markdown schema', () => {
   const manager = new MarkdownManager({ extensions: createMarkdownExtensions(), markedOptions: { gfm: true } });
   const schema = getSchema(createMarkdownExtensions());
+
+  test('keeps stable reference IDs and literal labels across Markdown edits', () => {
+    for (const kind of ['contact', 'item', 'note', 'bookmark', 'request']) {
+      const label = '青 [竹] \\ **同事**';
+      const md = referenceMarkdown(kind, 'test-id', label);
+      const parsed = manager.parse('请联系' + md + '。');
+      expect(parsed.content[0].content[1]).toEqual({ type: 'workspaceReference', attrs: { id: 'test-id', kind, label } });
+      expect(manager.parse(manager.serialize(parsed))).toEqual(parsed);
+      expect(manager.parse('`' + md + '`').content[0].content[0].type).toBe('text');
+    }
+    expect(mentionAtCursor('给@')).toBe('');
+    expect(mentionAtCursor('user@')).toBeUndefined();
+  });
+
+  test.each(['note', 'bookmark', 'request'])('recognizes older %s references when reopened', (kind) => {
+    const doc = manager.parse('[@旧引用](chihiro:item/' + kind + '-abc)');
+    expect(doc.content[0].content[0].attrs.kind).toBe(kind);
+    expect(manager.parse(manager.serialize(doc))).toEqual(doc);
+  });
 
   test('retains consecutive empty paragraphs before, between and after text using only newlines', () => {
     const source = '\n\n\n\nfirst\n\n\n\n\n\nsecond\n\n\n\n';

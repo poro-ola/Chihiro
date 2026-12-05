@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   BellRing,
   CalendarDays,
@@ -16,12 +16,13 @@ import {
   LUNAR_YEAR_MAX,
   LUNAR_YEAR_MIN,
   resolveReminder,
+  reminderKindLabels,
   type ReminderInput,
 } from '../../../lib/reminders';
 import type { Reminder, ReminderKind } from '../../../lib/types';
 
 interface RemindersPanelProps {
-  open: boolean;
+  initialReminder?: Reminder;
   reminders: Reminder[];
   today: string;
   onClose: () => void;
@@ -41,10 +42,10 @@ const LUNAR_DAYS = [
   '廿一', '廿二', '廿三', '廿四', '廿五', '廿六', '廿七', '廿八', '廿九', '三十',
 ];
 
-const KIND_OPTIONS: { value: ReminderKind; label: string; description: string }[] = [
-  { value: 'todo', label: '待办', description: '需要完成的事项' },
-  { value: 'event', label: '时间节点', description: '上线、截止或约定' },
-  { value: 'anniversary', label: '纪念日', description: '生日与重要日子' },
+const KIND_OPTIONS: { value: ReminderKind; description: string }[] = [
+  { value: 'todo', description: '需要完成的事项' },
+  { value: 'event', description: '上线、截止或约定' },
+  { value: 'anniversary', description: '生日与重要日子' },
 ];
 
 function defaultForm(): FormState {
@@ -84,10 +85,6 @@ function kindIcon(kind: ReminderKind) {
   return <ListTodo size={17} />;
 }
 
-function kindLabel(kind: ReminderKind) {
-  return KIND_OPTIONS.find((option) => option.value === kind)?.label || '提醒';
-}
-
 function formatSolarDate(value: string) {
   const date = new Date(`${value}T12:00:00`);
   return Number.isNaN(date.getTime())
@@ -102,7 +99,7 @@ function scheduleLabel(daysUntil: number) {
 }
 
 export function RemindersPanel({
-  open,
+  initialReminder,
   reminders,
   today,
   onClose,
@@ -112,32 +109,20 @@ export function RemindersPanel({
   onDelete,
   onNotify,
 }: RemindersPanelProps) {
-  const [showForm, setShowForm] = useState(false);
-  const [editingId, setEditingId] = useState<string>();
-  const [form, setForm] = useState<FormState>(defaultForm);
+  const [showForm, setShowForm] = useState(() => !!initialReminder || reminders.every((r) => r.repeat === 'once' && r.completedAt));
+  const [editingId, setEditingId] = useState(initialReminder?.id);
+  const [form, setForm] = useState<FormState>(() => initialReminder ? formFromReminder(initialReminder) : defaultForm());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [deletingId, setDeletingId] = useState<string>();
-  const wasOpen = useRef(false);
 
   useEffect(() => {
-    if (open && !wasOpen.current) {
-      setShowForm(reminders.filter((reminder) => !(reminder.repeat === 'once' && reminder.completedAt)).length === 0);
-      setEditingId(undefined);
-      setDeletingId(undefined);
-      setError('');
-    }
-    wasOpen.current = open;
-  }, [open, reminders]);
-
-  useEffect(() => {
-    if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose]);
+  }, [onClose]);
 
   const scheduled = useMemo(() => reminders
     .map((reminder) => ({ reminder, schedule: resolveReminder(reminder, today) }))
@@ -145,8 +130,6 @@ export function RemindersPanel({
     .sort((left, right) => left.schedule.dueDate.localeCompare(right.schedule.dueDate)), [reminders, today]);
   const alerting = scheduled.filter((entry) => entry.schedule.isAlerting);
   const upcoming = scheduled.filter((entry) => !entry.schedule.isAlerting);
-
-  if (!open) return null;
 
   const beginCreate = () => {
     setEditingId(undefined);
@@ -194,7 +177,7 @@ export function RemindersPanel({
       <div className="reminder-row__copy">
         <strong>{reminder.title}</strong>
         <span>
-          {kindLabel(reminder.kind)} · {formatSolarDate(schedule.dueDate)} · {scheduleLabel(schedule.daysUntil)}
+          {reminderKindLabels[reminder.kind]} · {formatSolarDate(schedule.dueDate)} · {scheduleLabel(schedule.daysUntil)}
         </span>
         <em>
           {reminder.repeat === 'yearly'
@@ -295,7 +278,7 @@ export function RemindersPanel({
                     }))}
                   >
                     {kindIcon(option.value)}
-                    <span><strong>{option.label}</strong><em>{option.description}</em></span>
+                    <span><strong>{reminderKindLabels[option.value]}</strong><em>{option.description}</em></span>
                   </button>
                 ))}
               </div>

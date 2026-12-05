@@ -91,7 +91,17 @@ export interface Reminder {
   updatedAt: string;
 }
 
-export type DeletedEntityType = 'workspace' | 'collection' | 'item' | 'reminder';
+export interface Contact {
+  id: string;
+  nickname: string;
+  email: string;
+  slackUrl: string;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type DeletedEntityType = 'workspace' | 'collection' | 'item' | 'reminder' | 'contact';
 
 export interface DeletedEntity {
   key: string;
@@ -110,9 +120,11 @@ export interface OpenTab {
   pinned: boolean;
 }
 
-export type SearchCategory = 'all' | 'bookmark' | 'note' | 'request' | 'collection' | 'tab';
+export type SearchCategory = 'all' | SearchResult['type'];
 
 export type SearchResult =
+  | { id: string; type: 'contact'; title: string; subtitle: string; contactId: string }
+  | { id: string; type: 'reminder'; title: string; subtitle: string; reminderId: string }
   | {
       id: string;
       type: 'bookmark' | 'note' | 'request';

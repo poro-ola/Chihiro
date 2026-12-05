@@ -4,6 +4,7 @@ import { CSS } from '@dnd-kit/utilities';
 import {
   Archive,
   BellRing,
+  BookUser,
   ChevronLeft,
   ChevronRight,
   Folder,
@@ -27,10 +28,12 @@ interface SidebarProps {
   onDelete: (workspace: Workspace) => void;
   onOpenSearch: () => void;
   onOpenSettings: () => void;
+  onOpenContacts: () => void;
   onOpenReminders: () => void;
   onOpenAuthenticator: () => void;
   onToggleCollapsed: () => void;
   reminderCount: number;
+  contactCount: number;
 }
 
 interface WorkspaceRowProps {
@@ -152,10 +155,12 @@ export function Sidebar({
   onDelete,
   onOpenSearch,
   onOpenSettings,
+  onOpenContacts,
   onOpenReminders,
   onOpenAuthenticator,
   onToggleCollapsed,
   reminderCount,
+  contactCount,
 }: SidebarProps) {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
@@ -283,6 +288,16 @@ export function Sidebar({
       </div>
 
       <div className="sidebar-spacer" />
+      <button className="sidebar-reminders" onClick={onOpenContacts} title="通讯录" aria-label="通讯录">
+        <span className="sidebar-reminders__icon"><BookUser size={18} /></span>
+        {!collapsed && (
+          <span className="sidebar-reminders__copy">
+            <strong>通讯录</strong>
+            <em>{contactCount} 位联系人</em>
+          </span>
+        )}
+      </button>
+      <hr className="sidebar-divider" aria-hidden="true" />
       <button className="sidebar-reminders" onClick={onOpenAuthenticator} title="身份验证器" aria-label="身份验证器">
         <span className="sidebar-reminders__icon"><ShieldCheck size={18} /></span>
         {!collapsed && (

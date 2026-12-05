@@ -2189,7 +2189,11 @@ kbd {
   gap: 5px;
 }
 
-.request-dialog__footer .markdown-save-status { flex: 1; min-width: 0; margin-right: 16px; }
+.request-dialog__footer { flex-wrap: wrap; gap: 8px 16px; }
+.request-dialog__footer .markdown-save-status { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+.request-dialog__footer > button { margin-inline-start: auto; }
+.request-dialog .dialog__header > div:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
+.request-dialog .icon-button, .request-dialog__icon { flex: none; }
 
 .request-result {
   margin: 0 22px 22px;
@@ -3254,6 +3258,7 @@ kbd {
 
 .search-categories {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 10px 15px;
   border-bottom: 1px solid var(--line);
@@ -3653,3 +3658,24 @@ mark {
     transition-duration: 0.01ms !important;
   }
 }
+.contacts-panel { padding: 0; max-height: 85dvh; color: var(--ink); }
+.contacts-panel h2 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.contacts-panel .icon-button, .contacts-panel .dialog__icon { flex: none; }
+.contacts-panel .dialog__footer { justify-content: flex-end; }
+.contacts-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 16px 22px; }
+.contacts-tools label { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 170px; border-bottom: 1px solid var(--line-strong); }
+.contacts-tools svg { flex: none; }
+.contacts-tools input { width: 100%; min-width: 0; height: 38px; border: 0; background: transparent; }
+.contacts-list { padding: 0 22px 14px; }
+.contacts-list > p { padding: 14px 0; color: var(--ink-soft); }
+.contact-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: start; gap: 8px; border-top: 1px solid var(--line); padding: 12px 0; }
+.contact-actions { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.contact-row small { white-space: pre-wrap; }
+.contacts-panel .field textarea { display: block; }
+@media (max-width: 420px) {
+  .contact-row:has(.text-action) .contact-actions { grid-column: 2 / -1; justify-self: end; }
+}
+.contact-avatar { display: grid; place-items: center; flex: 0 0 32px; height: 32px; background: var(--accent-soft); color: var(--accent-dark); border-radius: 6px; }
+.contact-copy { display: grid; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.contact-copy span, .contact-copy small { color: var(--ink-soft); font-size: 12px; }
+.contacts-panel > .dialog-error { margin: 8px 20px 16px; }

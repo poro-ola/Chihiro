@@ -7,6 +7,9 @@ import { exportMarkdown } from '../lib/markdown-export';
 import { CODE_LANGUAGES, cleanLegacyBlankLines, createMarkdownExtensions, hasMarkdownSyntax } from '../lib/markdown';
 import { EditorLinkPreview } from './EditorLinkPreview';
 import { MarkdownCopyButton } from './MarkdownCopyButton';
+import { ReferencePicker } from './ReferencePicker';
+import { ReferenceDetail } from './ReferenceDetail';
+import { REFERENCE_OPEN, mentionAtCursor, referenceMarkdown, sendReference, type ReferenceOption, type ReferencePreview } from '../lib/references';
 import './markdown-editor.css';
 
 interface MarkdownEditorProps {
@@ -34,6 +37,11 @@ export function MarkdownEditor({ value, onChange, maxLength, label, autoFocus = 
   const [imageAlt, setImageAlt] = useState('');
   const [imageError, setImageError] = useState('');
   const sourceModeRef = useRef(false);
+  const sourceInput = useRef<HTMLTextAreaElement>(null);
+  const [mention, setMention] = useState<{ from: number; anchor: { left: number; top: number; bottom: number } }>();
+  const [preview, setPreview] = useState<ReferencePreview[]>([]);
+  const [referenceError, setReferenceError] = useState('');
+  const openVersion = useRef(0);
   const lastValue = useRef(value);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -47,6 +55,17 @@ export function MarkdownEditor({ value, onChange, maxLength, label, autoFocus = 
     shouldRerenderOnTransaction: false,
     editorProps: {
       attributes: { class: 'markdown-document', role: 'textbox', 'aria-label': label, 'aria-multiline': 'true' },
+      handleTextInput(view, from, to, text) {
+        if (text !== '@' || view.composing || from !== to) return false;
+        const pos = view.state.doc.resolve(from);
+        if (pos.parent.type.spec.code || pos.marks().some((mark) => mark.type.name === 'code' || mark.type.name === 'link')) return false;
+        if (mentionAtCursor(pos.parent.textBetween(0, pos.parentOffset, '\n', '\n') + '@') !== '') return false;
+        const anchor = view.coordsAtPos(from);
+        view.dispatch(view.state.tr.insertText('@', from, to));
+        setReferenceError('');
+        setMention({ from, anchor });
+        return true;
+      },
       handleDOMEvents: {
         copy(view, event): boolean {
           const selection = view.state.selection;
@@ -137,8 +156,59 @@ export function MarkdownEditor({ value, onChange, maxLength, label, autoFocus = 
     }
   };
 
+  const pickReference = (option: ReferenceOption) => {
+    if (!mention || !editor) return;
+    const from = mention.from;
+    const text = referenceMarkdown(option.kind, option.id, option.label);
+    if (sourceMode) {
+      if (value[from] !== '@') { setMention(undefined); return; }
+      const next = value.slice(0, from) + text + value.slice(from + 1);
+      if (maxLength !== undefined && next.length > maxLength) {
+        setReferenceError('插入引用后超出字数限制');
+      } else {
+        onChange(next);
+        requestAnimationFrame(() => { sourceInput.current?.focus(); sourceInput.current?.setSelectionRange(from + text.length, from + text.length); });
+      }
+    } else if (from < editor.state.doc.content.size && editor.state.doc.textBetween(from, from + 1) === '@') {
+      const node = editor.schema.nodes.workspaceReference!.create({ id: option.id, kind: option.kind, label: option.label });
+      const tr = editor.state.tr.replaceWith(from, from + 1, node);
+      if (maxLength !== undefined && (editor.markdown?.serialize(tr.doc.toJSON()).length || 0) > maxLength) {
+        setReferenceError('插入引用后超出字数限制');
+      } else editor.view.dispatch(tr);
+      editor.commands.focus();
+    }
+    setMention(undefined);
+  };
+
+  const openReference = async (target: HTMLElement) => {
+    const group = target.dataset.referenceGroup;
+    const id = target.dataset.referenceId;
+    if (!id || (group !== 'contact' && group !== 'item')) return;
+    const version = ++openVersion.current;
+    setReferenceError('');
+    try {
+      const result = await sendReference<ReferencePreview | null>({ type: REFERENCE_OPEN, group, id });
+      if (result && version === openVersion.current) setPreview((entries) => {
+        const previous = entries.findIndex((entry) => entry.id === result.id);
+        return [...(previous < 0 ? entries : entries.slice(0, previous)), result];
+      });
+    } catch (reason) {
+      if (version === openVersion.current) setReferenceError(reason instanceof Error ? reason.message : '无法打开引用');
+    }
+  };
+
   return (
-    <div className="markdown-editor" data-source={sourceMode || undefined}>
+    <div className="markdown-editor" data-source={sourceMode || undefined}
+      onClickCapture={(event) => {
+        const target = (event.target as Element).closest<HTMLElement>('.markdown-reference');
+        if (target) { event.preventDefault(); event.stopPropagation(); void openReference(target); }
+      }}
+      onKeyDownCapture={(event) => {
+        const target = event.target as HTMLElement;
+        if (target.matches('.markdown-reference') && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault(); event.stopPropagation(); void openReference(target);
+        }
+      }}>
       <div className="markdown-editor__header">
         <div className="markdown-editor__toolbar" role="toolbar" aria-label={`${label}格式工具`}>
           {!sourceMode && editor && (
@@ -263,12 +333,28 @@ export function MarkdownEditor({ value, onChange, maxLength, label, autoFocus = 
       </div>
 
       {sourceMode && (
-        <textarea className="markdown-editor__source" value={value} maxLength={maxLength} aria-label={`${label} Markdown 源码`}
-          spellCheck={false} autoFocus onChange={(event) => onChange(event.target.value)} />
+        <textarea ref={sourceInput} className="markdown-editor__source" value={value} maxLength={maxLength} aria-label={`${label} Markdown 源码`}
+          spellCheck={false} autoFocus onChange={(event) => {
+            const input = event.currentTarget;
+            onChange(input.value);
+            if ((event.nativeEvent as InputEvent).data === '@' && mentionAtCursor(input.value.slice(0, input.selectionStart)) === '') {
+              const box = input.getBoundingClientRect();
+              setMention({ from: input.selectionStart - 1, anchor: { left: box.left + 12, top: box.top, bottom: box.top + 32 } });
+            }
+          }} />
       )}
       <EditorLinkPreview editor={editor} sourceMode={sourceMode} maxLength={maxLength}>
         <EditorContent editor={editor} className="markdown-editor__content" />
       </EditorLinkPreview>
+      {mention && <ReferencePicker anchor={mention.anchor} onPick={pickReference} onDismiss={(restoreFocus) => {
+        setMention(undefined);
+        if (restoreFocus) { if (sourceMode) sourceInput.current?.focus(); else editor?.commands.focus(); }
+      }} />}
+      {preview.length ? <ReferenceDetail entry={preview[preview.length - 1]!} error={referenceError} onClose={() => {
+        openVersion.current++;
+        setPreview((entries) => entries.slice(0, -1));
+        setReferenceError('');
+      }} /> : referenceError && <p className="reference-error" role="alert">{referenceError}</p>}
     </div>
   );
 }

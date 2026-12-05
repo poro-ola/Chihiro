@@ -54,14 +54,16 @@ import type {
   BoardItem,
   BookmarkItem,
   Collection,
+  Contact,
   NoteItem,
   OpenTab,
   RequestItem,
+  Reminder,
   SearchCategory,
   SearchResult,
   Workspace,
 } from '../../lib/types';
-import { dateKey, resolveReminder, type ReminderInput } from '../../lib/reminders';
+import { dateKey, reminderKindLabels, resolveReminder, type ReminderInput } from '../../lib/reminders';
 import { Board, type DetailOrigin } from './components/Board';
 import { BookmarkDialog, ConfirmDialog, RequestDialog } from './components/Dialogs';
 import { MarkdownDetail } from './components/MarkdownDetail';
@@ -71,6 +73,7 @@ import { SearchPalette } from './components/SearchPalette';
 import { SettingsPanel } from './components/SettingsPanel';
 import { AuthenticatorPanel } from './components/AuthenticatorPanel';
 import { Sidebar } from './components/Sidebar';
+import { ContactsPanel } from './components/ContactsPanel';
 
 type Toast = {
   id: number;
@@ -102,6 +105,8 @@ function App() {
   const items = useLiveQuery(() => db.items.toArray(), []) ?? [];
   const reminders = useLiveQuery(() => db.reminders.toArray(), []) ?? [];
   const settings = useLiveQuery(() => db.settings.get('app'), []);
+  const contacts = useLiveQuery(() => db.contacts.orderBy('nickname').toArray(), []) ?? [];
+  const [recordPanel, setRecordPanel] = useState<{ type: 'contact'; contact?: Contact } | { type: 'reminder'; reminder?: Reminder }>();
   const [openTabs, setOpenTabs] = useState<OpenTab[]>([]);
   const [ready, setReady] = useState(false);
   const [startupError, setStartupError] = useState('');
@@ -113,7 +118,6 @@ function App() {
   const [requestDialog, setRequestDialog] = useState<RequestItem>();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [authenticatorOpen, setAuthenticatorOpen] = useState(false);
-  const [remindersOpen, setRemindersOpen] = useState(false);
   const [today, setToday] = useState(() => dateKey());
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -174,9 +178,10 @@ function App() {
       ...workspaces.map((entry) => `${entry.id}:${entry.updatedAt}`),
       ...collections.map((entry) => `${entry.id}:${entry.updatedAt}`),
       ...items.map((entry) => `${entry.id}:${entry.updatedAt}`),
+      ...contacts.map((entry) => `${entry.id}:${entry.updatedAt}`),
       ...reminders.map((entry) => `${entry.id}:${entry.updatedAt}`),
     ].sort().join('|'),
-    [workspaces, collections, items, reminders],
+    [workspaces, collections, items, reminders, contacts],
   );
 
   const alertingReminderCount = useMemo(() => reminders.reduce((count, reminder) => (
@@ -239,9 +244,36 @@ function App() {
   );
 
   const searchResults = useMemo(() => {
+    if (!searchOpen) return [];
     const query = searchQuery.trim().toLocaleLowerCase();
     const matches = (value: string) => !query || value.toLocaleLowerCase().includes(query);
     const results: (SearchResult & { updatedAt?: string })[] = [];
+
+    if (searchCategory === 'all' || searchCategory === 'contact') {
+      for (const contact of contacts) {
+        const details = [contact.email, contact.note, contact.slackUrl].filter(Boolean);
+        if (!matches([contact.nickname, ...details].join(' '))) continue;
+        results.push({
+          id: `search-contact-${contact.id}`, type: 'contact', contactId: contact.id,
+          title: contact.nickname, subtitle: details.filter(matches).join(' · ') || details.join(' · '),
+          updatedAt: contact.updatedAt,
+        });
+      }
+    }
+    if (searchCategory === 'all' || searchCategory === 'reminder') {
+      for (const reminder of reminders) {
+        const schedule = resolveReminder(reminder, today);
+        const date = schedule?.dueDate || reminder.date;
+        const status = reminder.completedAt ? '已完成' : schedule?.isAlerting ? '需要处理' : '';
+        const lunar = reminder.calendar === 'lunar' ? `农历${reminder.lunarMonth}月${reminder.lunarDay}日` : '';
+        const subtitle = [reminderKindLabels[reminder.kind], date, lunar, reminder.repeat === 'yearly' ? '每年' : '一次性', status].filter(Boolean).join(' · ');
+        if (!matches([reminder.title, subtitle, reminder.date].join(' '))) continue;
+        results.push({
+          id: `search-reminder-${reminder.id}`, type: 'reminder', reminderId: reminder.id,
+          title: reminder.title, subtitle, updatedAt: reminder.updatedAt,
+        });
+      }
+    }
 
     for (const collection of collections) {
       const workspace = workspaceMap.get(collection.workspaceId);
@@ -328,7 +360,7 @@ function App() {
       .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))
       .slice(0, 40)
       .map(({ updatedAt: _updatedAt, ...result }) => result as SearchResult);
-  }, [collectionMap, collections, items, openTabs, searchCategory, searchQuery, workspaceMap]);
+  }, [collectionMap, collections, contacts, items, openTabs, reminders, searchOpen, searchCategory, searchQuery, today, workspaceMap]);
 
   const leaveDetail = async (restoreFocus = false) => {
     if (!detail) return true;
@@ -339,6 +371,19 @@ function App() {
   };
 
   const locateResult = async (result: SearchResult) => {
+    if (result.type === 'contact' || result.type === 'reminder') {
+      if (result.type === 'contact') {
+        const contact = contacts.find((entry) => entry.id === result.contactId);
+        if (!contact) return;
+        setRecordPanel({ type: 'contact', contact });
+      } else {
+        const reminder = reminders.find((entry) => entry.id === result.reminderId);
+        if (!reminder) return;
+        setRecordPanel({ type: 'reminder', reminder });
+      }
+      setSearchOpen(false);
+      return;
+    }
     if (result.type === 'tab') {
       await activateTab(result.tabId);
       setSearchOpen(false);
@@ -554,10 +599,12 @@ function App() {
           }}
           onOpenSearch={() => setSearchOpen(true)}
           onOpenSettings={() => setSettingsOpen(true)}
+          onOpenContacts={() => setRecordPanel({ type: 'contact' })}
           onOpenAuthenticator={() => setAuthenticatorOpen(true)}
-          onOpenReminders={() => setRemindersOpen(true)}
+          onOpenReminders={() => setRecordPanel({ type: 'reminder' })}
           onToggleCollapsed={() => void updateAppSetting('leftPanelCollapsed', !(settings?.leftPanelCollapsed || false))}
           reminderCount={alertingReminderCount}
+          contactCount={contacts.length}
         />
 
         <Board
@@ -659,9 +706,11 @@ function App() {
       />
 
       {authenticatorOpen && <AuthenticatorPanel onClose={() => setAuthenticatorOpen(false)} />}
+      {recordPanel?.type === 'contact' && <ContactsPanel key={recordPanel.contact?.id} contacts={contacts}
+        initialContact={recordPanel.contact} onClose={() => setRecordPanel(undefined)} />}
       <SettingsPanel
         open={settingsOpen}
-        counts={{ workspaces: workspaces.length, collections: collections.length, items: items.length, reminders: reminders.length }}
+        counts={{ workspaces: workspaces.length, collections: collections.length, items: items.length, reminders: reminders.length, contacts: contacts.length }}
         compactMode={settings?.compactMode ?? false}
         onClose={() => setSettingsOpen(false)}
         onNotify={notify}
@@ -671,7 +720,7 @@ function App() {
         }}
         onRequestClear={() => setConfirm({
           title: '清空工作台数据？',
-          description: '所有工作区、集合、书签、记事、提醒和设置都会被删除。请先导出 JSON 备份。',
+          description: '所有工作区、集合、资料、联系人、提醒和设置都会被删除。请先导出 JSON 备份。',
           confirmLabel: '清空数据',
           onConfirm: async () => {
             if (!(await leaveDetail())) return;
@@ -683,17 +732,18 @@ function App() {
         })}
       />
 
-      <RemindersPanel
-        open={remindersOpen}
+      {recordPanel?.type === 'reminder' && <RemindersPanel
+        key={recordPanel.reminder?.id}
+        initialReminder={recordPanel.reminder}
         reminders={reminders}
         today={today}
-        onClose={() => setRemindersOpen(false)}
+        onClose={() => setRecordPanel(undefined)}
         onCreate={async (input: ReminderInput) => { await createReminder(input); }}
         onUpdate={async (id: string, input: ReminderInput) => { await updateReminder(id, input); }}
         onComplete={async (id: string) => { await completeReminder(id, today); }}
         onDelete={async (id: string) => { await deleteReminder(id); }}
         onNotify={notify}
-      />
+      />}
 
       <SearchPalette
         open={searchOpen}

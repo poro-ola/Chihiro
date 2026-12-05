@@ -5,6 +5,7 @@ import type {
   BoardItem,
   BookmarkItem,
   Collection,
+  Contact,
   DeletedEntity,
   DeletedEntityType,
   NoteItem,
@@ -16,7 +17,7 @@ import { REQUEST_COMMAND_MAX_LENGTH } from './types';
 import { dateKey, prepareReminderInput, resolveReminder, type ReminderInput } from './reminders';
 
 export const APP_VERSION = '0.1.0';
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 const APP_ROW_ID = 'app' as const;
 
@@ -28,6 +29,7 @@ export class ChihiroDatabase extends Dexie {
   appMeta!: Table<AppMeta, string>;
   deletedEntities!: Table<DeletedEntity, string>;
   reminders!: Table<Reminder, string>;
+  contacts!: Table<Contact, string>;
 
   constructor() {
     // Keep the legacy storage key so upgrades continue reading existing local data.
@@ -67,6 +69,7 @@ export class ChihiroDatabase extends Dexie {
       deletedEntities: 'key, entityType, entityId, deletedAt',
       reminders: 'id, kind, repeat, date, updatedAt',
     });
+    this.version(5).stores({ contacts: 'id, nickname, updatedAt' });
   }
 }
 
@@ -619,26 +622,57 @@ export async function deleteReminder(id: string) {
   });
 }
 
+export type ContactInput = Pick<Contact, 'nickname' | 'email' | 'slackUrl' | 'note'>;
+
+export function slackAddress(value: string) {
+  try {
+    const url = new URL(value);
+    if (url.hostname && ['https:', 'slack:'].includes(url.protocol)) return url.href;
+  } catch { /* Show the same field error for malformed and unsupported URLs. */ }
+  throw new Error('请输入有效的 HTTPS 或 slack:// 链接');
+}
+
+export async function saveContact(input: ContactInput, id?: string) {
+  const nickname = input.nickname.trim();
+  if (!nickname) throw new Error('请输入花名');
+  const values = { nickname, email: input.email.trim(), slackUrl: slackAddress(input.slackUrl.trim()), note: input.note.trim(), updatedAt: now() };
+  if (id) {
+    if (!await db.contacts.update(id, values)) throw new Error('联系人已删除');
+  } else {
+    await db.contacts.add({ ...values, id: createId('contact'), createdAt: values.updatedAt });
+  }
+}
+
+export async function deleteContact(id: string) {
+  await db.transaction('rw', db.contacts, db.deletedEntities, async () => {
+    await db.contacts.delete(id);
+    await db.deletedEntities.put(deletedEntity('contact', id, now()));
+  });
+}
+
 export async function clearAllData() {
-  await db.transaction('rw', [db.workspaces, db.collections, db.items, db.settings, db.appMeta, db.deletedEntities, db.reminders], async () => {
+  await db.transaction('rw', [db.workspaces, db.collections, db.items, db.settings, db.appMeta, db.deletedEntities, db.reminders, db.contacts], async () => {
     const timestamp = now();
-    const [workspaces, collections, items, reminders] = await Promise.all([
+    const [workspaces, collections, items, reminders, contacts] = await Promise.all([
       db.workspaces.toArray(),
       db.collections.toArray(),
       db.items.toArray(),
       db.reminders.toArray(),
+      db.contacts.toArray(),
     ]);
     await db.deletedEntities.bulkPut([
       ...workspaces.map((entry) => deletedEntity('workspace', entry.id, timestamp)),
       ...collections.map((entry) => deletedEntity('collection', entry.id, timestamp)),
       ...items.map((entry) => deletedEntity('item', entry.id, timestamp)),
       ...reminders.map((entry) => deletedEntity('reminder', entry.id, timestamp)),
+      ...contacts.map((entry) => deletedEntity('contact', entry.id, timestamp)),
     ]);
     await Promise.all([
       db.workspaces.clear(),
       db.collections.clear(),
       db.items.clear(),
       db.reminders.clear(),
+      db.contacts.clear(),
       db.settings.clear(),
       db.appMeta.clear(),
     ]);
