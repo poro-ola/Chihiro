@@ -1,12 +1,29 @@
 import { describe, expect, test } from 'bun:test';
 import { MarkdownManager } from '@tiptap/markdown';
-import { getSchema } from '@tiptap/core';
+import { Editor, getSchema } from '@tiptap/core';
 import { referenceMarkdown, mentionAtCursor } from '../lib/references';
-import { cleanLegacyBlankLines, createMarkdownExtensions, findMarkdownImageInput, hasMarkdownSyntax } from '../lib/markdown';
+import { cleanLegacyBlankLines, createMarkdownExtensions, findMarkdownImageInput, hasMarkdownSyntax, insertMarkdownRowBefore } from '../lib/markdown';
 
 describe('shared Tiptap Markdown schema', () => {
   const manager = new MarkdownManager({ extensions: createMarkdownExtensions(), markedOptions: { gfm: true } });
   const schema = getSchema(createMarkdownExtensions());
+
+  test('prepending a row above the Markdown header adds exactly one row after reopening', () => {
+    const editor = new Editor({
+      element: null,
+      extensions: createMarkdownExtensions(),
+      content: manager.parse('| A | B |\n| --- | --- |\n| C | D |'),
+    });
+    try {
+      editor.commands.setTextSelection(4);
+      expect(editor.commands.command(insertMarkdownRowBefore)).toBe(true);
+      const [table] = manager.parse(editor.getMarkdown()).content;
+      expect(table.content.map(row => row.content.map(cell => cell.content[0].content?.[0]?.text || '')))
+        .toEqual([['', ''], ['A', 'B'], ['C', 'D']]);
+    } finally {
+      editor.destroy();
+    }
+  });
 
   test('keeps stable reference IDs and literal labels across Markdown edits', () => {
     for (const kind of ['contact', 'item', 'note', 'bookmark', 'request']) {

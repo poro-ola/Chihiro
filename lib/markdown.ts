@@ -1,5 +1,6 @@
-import { Extension, nodeInputRule } from '@tiptap/core';
+import { Extension, nodeInputRule, type Command } from '@tiptap/core';
 import { Plugin } from '@tiptap/pm/state';
+import { isInTable, selectedRect } from '@tiptap/pm/tables';
 import StarterKit from '@tiptap/starter-kit';
 import { Markdown, type MarkdownManager } from '@tiptap/markdown';
 import { TableKit } from '@tiptap/extension-table';
@@ -15,6 +16,25 @@ import { FlowchartPreview } from './flowchart-preview';
 import { MarkdownReference } from './markdown-reference';
 
 const lowlight = createLowlight(common);
+
+export const insertMarkdownRowBefore: Command = ({ state, tr, commands, dispatch }) => {
+  if (!isInTable(state)) return false;
+  const { top, tableStart, table } = selectedRect(state);
+  if (!commands.addRowBefore()) return false;
+  if (!dispatch || top !== 0) return true;
+
+  // Markdown needs the header on the first row, including after a prepend.
+  const firstRow = tr.doc.nodeAt(tableStart)!;
+  firstRow.forEach((cell, offset) => {
+    tr.setNodeMarkup(tableStart + 1 + offset, state.schema.nodes.tableHeader, cell.attrs);
+  });
+  table.firstChild!.forEach((cell, offset) => {
+    if (cell.type === state.schema.nodes.tableHeader) {
+      tr.setNodeMarkup(tableStart + firstRow.nodeSize + 1 + offset, state.schema.nodes.tableCell, cell.attrs);
+    }
+  });
+  return true;
+};
 
 export const CODE_LANGUAGES = [
   ['plaintext', '纯文本'], ['javascript', 'JavaScript'], ['typescript', 'TypeScript'],

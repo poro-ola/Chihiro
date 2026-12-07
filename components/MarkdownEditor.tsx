@@ -4,7 +4,7 @@ import { CellSelection, findTable } from '@tiptap/pm/tables';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { Bold, CheckSquare, Code, Code2, FileCode, Printer, ImagePlus, Italic, Link2, List, ListOrdered, Minus, Quote, Strikethrough, Table2, Terminal } from 'lucide-react';
 import { exportMarkdown } from '../lib/markdown-export';
-import { CODE_LANGUAGES, cleanLegacyBlankLines, createMarkdownExtensions, hasMarkdownSyntax } from '../lib/markdown';
+import { CODE_LANGUAGES, cleanLegacyBlankLines, createMarkdownExtensions, hasMarkdownSyntax, insertMarkdownRowBefore } from '../lib/markdown';
 import { EditorLinkPreview } from './EditorLinkPreview';
 import { MarkdownCopyButton } from './MarkdownCopyButton';
 import { ReferencePicker } from './ReferencePicker';
@@ -125,6 +125,8 @@ export function MarkdownEditor({ value, onChange, maxLength, label, autoFocus = 
     if (!sourceMode) syncEditor();
   }, [sourceMode, syncEditor]);
 
+  const insertTable = () => editor?.chain().focus().insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run();
+
   const toggleSource = () => {
     if (!editor) return;
     const next = !sourceMode;
@@ -244,7 +246,7 @@ export function MarkdownEditor({ value, onChange, maxLength, label, autoFocus = 
                   setImageOpen((current) => !current);
                 } },
                 { label: '分割线', icon: Minus, active: false, run: () => editor.chain().focus().setHorizontalRule().run() },
-                { label: '插入表格', icon: Table2, active: active?.table, run: () => editor.chain().focus().insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run() },
+                { label: '插入表格', icon: Table2, active: active?.table, run: insertTable },
                 { label: '插入请求', icon: Terminal, active: false, run: () => editor.chain().focus().insertContent({ type: 'curlRequest', attrs: { command: '' } }).run() },
               ].map(({ label: title, icon: Icon, active: pressed, run }) => (
                 <button key={title} type="button" aria-label={title} title={title === '行内代码' ? '行内代码 · ⌘/Ctrl + E' : title} aria-pressed={Boolean(pressed)}
@@ -260,31 +262,34 @@ export function MarkdownEditor({ value, onChange, maxLength, label, autoFocus = 
         </div>
         {exportError && <div role="alert">{exportError}</div>}
 
-        {!sourceMode && editor && active?.code && (
-          <div className="markdown-editor__context" role="toolbar" aria-label="代码块工具">
-            <label>代码语言 <select aria-label="代码语言" value={active.codeLanguage}
-              onChange={(event) => editor.chain().focus().updateAttributes('codeBlock', { language: event.target.value }).run()}>
-              {!CODE_LANGUAGES.some(([language]) => language === active.codeLanguage) && <option value={active.codeLanguage}>{active.codeLanguage}</option>}
-              {CODE_LANGUAGES.map(([language, title]) => <option key={language} value={language}>{title}</option>)}
-            </select></label>
-          </div>
-        )}
-
-        {!sourceMode && editor && active?.table && (
-          <div className="markdown-editor__context" role="toolbar" aria-label="表格工具">
-            <MarkdownCopyButton label="复制表格 Markdown" getText={() => {
-              const table = selectedTable(editor.state.selection);
-              if (!table || !editor.markdown) throw new Error('未选中表格');
-              return editor.markdown.serialize(table.toJSON()).trim();
-            }} />
-            {[
-              { title: '下方插入行', run: () => editor.chain().focus().addRowAfter().run() },
-              { title: '右侧插入列', run: () => editor.chain().focus().addColumnAfter().run() },
-              { title: '删除当前行', run: () => editor.chain().focus().deleteRow().run() },
-              { title: '删除当前列', run: () => editor.chain().focus().deleteColumn().run() },
-              { title: '删除表格', run: () => editor.chain().focus().deleteTable().run() },
-            ].map(({ title, run }) => <button key={title} type="button" onMouseDown={(event) => event.preventDefault()}
-              onClick={run}>{title}</button>)}
+        {!sourceMode && editor && (
+          <div className="markdown-editor__context">
+            {active?.code && (
+              <label>代码语言 <select aria-label="代码语言" value={active.codeLanguage}
+                onChange={(event) => editor.chain().focus().updateAttributes('codeBlock', { language: event.target.value }).run()}>
+                {!CODE_LANGUAGES.some(([language]) => language === active.codeLanguage) && <option value={active.codeLanguage}>{active.codeLanguage}</option>}
+                {CODE_LANGUAGES.map(([language, title]) => <option key={language} value={language}>{title}</option>)}
+              </select></label>
+            )}
+            {active?.table && (
+              <div className="markdown-editor__table-tools" role="toolbar" aria-label="表格工具">
+              <MarkdownCopyButton label="复制表格 Markdown" getText={() => {
+                const table = selectedTable(editor.state.selection);
+                if (!table || !editor.markdown) throw new Error('未选中表格');
+                return editor.markdown.serialize(table.toJSON()).trim();
+              }} />
+              {[
+                { title: '上方插入行', run: () => editor.chain().focus().command(insertMarkdownRowBefore).run() },
+                { title: '下方插入行', run: () => editor.chain().focus().addRowAfter().run() },
+                { title: '左侧插入列', run: () => editor.chain().focus().addColumnBefore().run() },
+                { title: '右侧插入列', run: () => editor.chain().focus().addColumnAfter().run() },
+                { title: '删除当前行', run: () => editor.chain().focus().deleteRow().run() },
+                { title: '删除当前列', run: () => editor.chain().focus().deleteColumn().run() },
+                { title: '删除表格', run: () => editor.chain().focus().deleteTable().run() },
+              ].map(({ title, run }) => <button key={title} type="button" onMouseDown={(event) => event.preventDefault()}
+                onClick={run}>{title}</button>)}
+              </div>
+            )}
           </div>
         )}
 
