@@ -23,6 +23,7 @@ export interface Collection {
 interface BaseItem {
   id: string;
   collectionId: string;
+  parentId?: string;
   order: number;
   archivedAt?: string;
   createdAt: string;

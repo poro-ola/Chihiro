@@ -14,6 +14,7 @@ import type {
   Workspace,
 } from './types';
 import { REQUEST_COMMAND_MAX_LENGTH } from './types';
+import { branchIds, buildItemForest } from './item-hierarchy';
 import { dateKey, prepareReminderInput, resolveReminder, type ReminderInput } from './reminders';
 
 export const APP_VERSION = '0.1.0';
@@ -417,8 +418,7 @@ export async function updateBookmark(
     .first();
   if (duplicate) throw new Error('这个集合里已有相同链接');
 
-  await db.items.put({
-    ...existing,
+  await db.table<BookmarkItem, string>('items').update(id, {
     title: input.title.trim() || bookmarkTitle(url),
     url,
     normalizedUrl,
@@ -430,7 +430,7 @@ export async function updateBookmark(
 export async function updateBookmarkNote(id: string, note: string) {
   const existing = await db.items.get(id);
   if (!existing || existing.type !== 'bookmark') throw new Error('书签不存在');
-  await db.items.put({ ...existing, note: prepareBookmarkNote(note), updatedAt: now() });
+  await db.table<BookmarkItem, string>('items').update(id, { note: prepareBookmarkNote(note), updatedAt: now() });
 }
 
 export async function createNote(collectionId: string) {
@@ -453,7 +453,7 @@ export async function createNote(collectionId: string) {
 export async function updateNote(id: string, content: string) {
   const existing = await db.items.get(id);
   if (!existing || existing.type !== 'note') throw new Error('记事不存在');
-  await db.items.put({ ...existing, content, updatedAt: now() });
+  await db.table<NoteItem, string>('items').update(id, { content, updatedAt: now() });
 }
 
 export async function createRequest(collectionId: string) {
@@ -480,8 +480,7 @@ export async function updateRequest(id: string, input: { title: string; command:
   }
   const existing = await db.items.get(id);
   if (!existing || existing.type !== 'request') throw new Error('请求卡片不存在');
-  await db.items.put({
-    ...existing,
+  await db.table<RequestItem, string>('items').update(id, {
     title: input.title.trim().slice(0, 200) || '未命名请求',
     command: input.command,
     updatedAt: now(),
@@ -489,28 +488,59 @@ export async function updateRequest(id: string, input: { title: string; command:
 }
 
 export async function deleteItem(id: string) {
-  const item = await db.items.get(id);
-  if (!item) return undefined;
-  await db.transaction('rw', db.items, db.deletedEntities, async () => {
+  return db.transaction('rw', db.items, db.deletedEntities, async () => {
+    const item = await db.items.get(id);
+    if (!item) return;
     const timestamp = now();
     await db.items.delete(id);
     await db.deletedEntities.put(deletedEntity('item', id, timestamp));
     const siblings = (await db.items.where('collectionId').equals(item.collectionId).sortBy('order'))
       .filter((entry) => !entry.archivedAt);
     await db.items.bulkPut(siblings.map((entry, order) => ({ ...entry, order, updatedAt: timestamp })));
+    return item;
   });
-  return item;
 }
 
 export async function restoreItem(item: BoardItem) {
   await db.transaction('rw', db.items, db.deletedEntities, async () => {
     const restoredAt = now();
-    const siblings = (await db.items.where('collectionId').equals(item.collectionId).sortBy('order'))
+    const rows = await db.items.where('collectionId').equals(item.collectionId).sortBy('order');
+    const siblings = rows
       .filter((entry) => Boolean(entry.archivedAt) === Boolean(item.archivedAt));
     const index = Math.min(item.order, siblings.length);
-    siblings.splice(index, 0, { ...item, updatedAt: restoredAt });
+    // Children may have been reorganized between deletion and undo.
+    const forest = buildItemForest([...rows, { ...item, parentId: undefined }]);
+    const parentId = item.parentId && !branchIds(forest.children, item.id).has(item.parentId)
+      ? item.parentId : undefined;
+    siblings.splice(index, 0, { ...item, parentId, updatedAt: restoredAt });
     await db.items.bulkPut(siblings.map((entry, order) => ({ ...entry, order, updatedAt: restoredAt })));
     await db.deletedEntities.delete(`item:${item.id}`);
+  });
+}
+
+export async function setItemParent(
+  item: BoardItem,
+  parentId: string | undefined,
+) {
+  await db.transaction('rw', db.items, async () => {
+    const rows = await db.items.where('collectionId').equals(item.collectionId).toArray();
+    const current = rows.find((row) => row.id === item.id);
+    if (!current || current.archivedAt || current.parentId !== item.parentId) {
+      throw new Error('卡片已变更，请重新选择');
+    }
+    const forest = buildItemForest(rows);
+    if (parentId !== undefined) {
+      if (!rows.some((row) => row.id === parentId && !row.archivedAt)) throw new Error('上级卡片已移动或归档');
+      if (branchIds(forest.children, item.id).has(parentId)) throw new Error('不能移入自己的分支');
+    }
+    const updatedAt = now();
+    // Repair cycles from merged snapshots. Keep absent parents for delete undo.
+    const ids = new Set(rows.map((row) => row.id));
+    for (const row of rows) {
+      if (row.id !== item.id && (!row.parentId || !ids.has(row.parentId))) continue;
+      const parent = row.id === item.id ? parentId : forest.parents.get(row.id);
+      if (row.parentId !== parent) await db.items.update(row.id, { parentId: parent, updatedAt });
+    }
   });
 }
 
@@ -519,8 +549,8 @@ export async function moveItem(itemId: string, collectionId: string, targetIndex
     const item = await db.items.get(itemId);
     if (!item || item.archivedAt) return;
     const sourceCollectionId = item.collectionId;
-    const sourceItems = (await db.items.where('collectionId').equals(sourceCollectionId).sortBy('order'))
-      .filter((entry) => !entry.archivedAt);
+    const sourceRows = await db.items.where('collectionId').equals(sourceCollectionId).sortBy('order');
+    const sourceItems = sourceRows.filter((entry) => !entry.archivedAt);
     const sourceIndex = sourceItems.findIndex((entry) => entry.id === itemId);
     if (sourceIndex < 0) return;
     sourceItems.splice(sourceIndex, 1);
@@ -536,7 +566,12 @@ export async function moveItem(itemId: string, collectionId: string, targetIndex
     const targetItems = (await db.items.where('collectionId').equals(collectionId).sortBy('order'))
       .filter((entry) => !entry.archivedAt);
     const index = Math.min(Math.max(targetIndex ?? targetItems.length, 0), targetItems.length);
-    targetItems.splice(index, 0, { ...item, collectionId, updatedAt: timestamp });
+    targetItems.splice(index, 0, { ...item, collectionId, parentId: undefined, updatedAt: timestamp });
+    for (const child of sourceRows) {
+      if (child.parentId !== item.id) continue;
+      delete child.parentId;
+      if (child.archivedAt) await db.items.update(child.id, { parentId: undefined, updatedAt: timestamp });
+    }
 
     await db.items.bulkPut(sourceItems.map((entry, order) => ({ ...entry, order, updatedAt: timestamp })));
     await db.items.bulkPut(targetItems.map((entry, order) => ({ ...entry, order, updatedAt: timestamp })));
@@ -544,17 +579,16 @@ export async function moveItem(itemId: string, collectionId: string, targetIndex
 }
 
 export async function archiveItem(id: string) {
-  const item = await db.items.get(id);
-  if (!item || item.archivedAt) return item;
-
-  const archivedAt = now();
-  await db.transaction('rw', db.items, async () => {
+  return db.transaction('rw', db.items, async () => {
+    const item = await db.items.get(id);
+    if (!item || item.archivedAt) return item;
+    const archivedAt = now();
     await db.items.put({ ...item, archivedAt, updatedAt: archivedAt });
     const siblings = (await db.items.where('collectionId').equals(item.collectionId).sortBy('order'))
       .filter((entry) => !entry.archivedAt);
     await db.items.bulkPut(siblings.map((entry, order) => ({ ...entry, order, updatedAt: archivedAt })));
+    return { ...item, archivedAt, updatedAt: archivedAt };
   });
-  return { ...item, archivedAt, updatedAt: archivedAt };
 }
 
 export async function unarchiveItem(id: string) {

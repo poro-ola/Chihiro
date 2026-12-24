@@ -10,6 +10,8 @@ import {
   FileText,
   FolderOpen,
   GripVertical,
+  GitBranch,
+  LayoutGrid,
   Link2,
   MessageSquareText,
   MoreHorizontal,
@@ -23,6 +25,8 @@ import {
 } from 'lucide-react';
 import { openBookmark } from '../../../lib/browser-tabs';
 import { PublicIpv4 } from './PublicIpv4';
+import { ItemMindMap } from './ItemMindMap';
+import { TestDomainBadge } from './TestDomainBadge';
 import type {
   BoardItem,
   BookmarkItem,
@@ -82,20 +86,6 @@ function hostOf(url: string) {
   } catch {
     return url;
   }
-}
-
-function TestDomainBadge({ url }: { url: string }) {
-  try {
-    if (!new URL(url).hostname.toLowerCase().includes('test')) return null;
-  } catch {
-    return null;
-  }
-
-  return (
-    <span className="test-domain-badge">
-      <span>TEST</span>
-    </span>
-  );
 }
 
 function Favicon({ item }: { item: BookmarkItem }) {
@@ -269,6 +259,8 @@ function SortableBoardItem({
 
 function SortableCollection({
   collection,
+  mindMap,
+  onNotify,
   items,
   archivedItems,
   collections,
@@ -292,6 +284,8 @@ function SortableCollection({
   onMoveItem,
 }: {
   collection: Collection;
+  mindMap: boolean;
+  onNotify: BoardProps['onNotify'];
   items: BoardItem[];
   archivedItems: BoardItem[];
   collections: Collection[];
@@ -398,7 +392,15 @@ function SortableCollection({
 
       <div className={`collection__content ${collection.isCollapsed ? 'is-collapsed' : ''}`}>
         <div>
-          <SortableContext items={items.map((item) => `item:${item.id}`)} strategy={verticalListSortingStrategy}>
+          {mindMap && items.length > 0 ? (
+            <ItemMindMap collection={collection} items={items} highlightedItemId={highlightedItemId} onNotify={onNotify}
+              onOpen={(item, event) => {
+                if (item.type === 'bookmark') void openBookmark(item.url);
+                else if (item.type === 'note') onEditNote(item, detailOrigin(event));
+                else onEditRequest(item);
+              }}
+            />
+          ) : <SortableContext items={items.map((item) => `item:${item.id}`)} strategy={verticalListSortingStrategy}>
             <div className="items-grid">
               {items.map((item) => (
                 <SortableBoardItem
@@ -422,7 +424,7 @@ function SortableCollection({
                 </div>
               )}
             </div>
-          </SortableContext>
+          </SortableContext>}
 
           {archivedItems.length > 0 && (
             <ArchiveShelf
@@ -625,6 +627,7 @@ export function Board({
   onDeleteItem,
   onMoveItem,
 }: BoardProps) {
+  const [mindMap, setMindMap] = useState(false);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [addError, setAddError] = useState('');
@@ -645,7 +648,7 @@ export function Board({
   };
 
   return (
-    <main className="board" hidden={hidden}>
+    <main className={mindMap ? 'board board--mind-map' : 'board'} hidden={hidden}>
       <header className="board-header">
         <div>
           <span className="eyebrow">WORKSPACE</span>
@@ -700,12 +703,18 @@ export function Board({
         </div>
       )}
 
+      <div className="board-view-switch" role="group" aria-label="资料视图">
+        <button aria-pressed={!mindMap} onClick={() => setMindMap(false)}><LayoutGrid size={15} />卡片</button>
+        <button aria-pressed={mindMap} onClick={() => setMindMap(true)}><GitBranch size={15} />脑图</button>
+      </div>
       <SortableContext items={collections.map((collection) => `collection:${collection.id}`)} strategy={verticalListSortingStrategy}>
         <div className="collections-list">
           {collections.map((collection) => (
             <SortableCollection
               key={collection.id}
               collection={collection}
+              mindMap={mindMap}
+              onNotify={onNotify}
               items={visibleItems.filter((item) => item.collectionId === collection.id).sort((a, b) => a.order - b.order)}
               archivedItems={archivedItems.filter((item) => item.collectionId === collection.id)}
               collections={collections}

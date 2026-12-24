@@ -1,0 +1,158 @@
+.board--mind-map {
+  scrollbar-width: none;
+}
+
+.board-view-switch {
+  display: inline-flex;
+  margin: 14px clamp(24px, 4vw, 58px);
+  padding: 3px;
+  gap: 2px;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+
+.board-view-switch button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.board-view-switch button[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--paper-strong);
+  border-color: var(--line);
+  box-shadow: 0 1px 2px #2727220d;
+}
+
+.item-map {
+  margin: 0 14px 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper-strong);
+}
+
+.map-toolbar, .map-status, .map-node, .map-node__icon, .map-root, .map-tree, .map-branch {
+  display: flex;
+  align-items: center;
+}
+
+.map-toolbar {
+  gap: 4px;
+  min-height: 39px;
+  padding: 0 8px 0 13px;
+  border-bottom: 1px solid var(--line);
+}
+
+.map-status {
+  flex: 1;
+  min-width: 0;
+  gap: 7px;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.map-status span, .map-node__title, .map-root span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.map-toolbar .icon-button { width: 29px; height: 29px; }
+.map-toolbar .icon-button:disabled { opacity: .35; cursor: default; }
+.map-edit[aria-pressed="true"], .map-toolbar [data-target="true"] { color: var(--accent-dark); background: var(--accent-soft); }
+
+.map-viewport {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-color: var(--line-strong) transparent;
+  background-image: radial-gradient(var(--line) .7px, transparent .8px);
+  background-size: 14px 14px;
+}
+
+.map-tree { width: max-content; min-height: 126px; padding: 18px 24px; }
+.map-root, .map-node {
+  position: relative;
+  flex: none;
+  gap: 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  text-align: left;
+}
+
+.map-root {
+  max-width: 150px;
+  min-height: 34px;
+  padding: 5px 12px;
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+  background: var(--canvas);
+  font-weight: 650;
+}
+.map-root:disabled { cursor: default; opacity: 1; }
+.map-root svg, .map-status svg { flex-shrink: 0; }
+
+.map-children {
+  position: relative;
+  margin: 0;
+  padding: 0 0 0 18px;
+  list-style: none;
+}
+.map-branch { position: relative; padding: 5px 0 5px 18px; }
+.map-children::before, .map-branch::before {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 18px;
+  border-top: 1px solid var(--line-strong);
+  content: "";
+}
+.map-branch::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-left: 1px solid var(--line-strong);
+  content: "";
+}
+.map-branch:first-child::after { top: 50%; }
+.map-branch:last-child::after { bottom: 50%; }
+.map-branch:only-child::after { display: none; }
+
+.map-node {
+  width: 158px;
+  height: 38px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  background: var(--paper-strong);
+}
+.map-node__icon {
+  flex: none;
+  justify-content: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 4px;
+  color: var(--green);
+  background: var(--green-soft);
+}
+.map-node--note .map-node__icon { background: var(--note); color: #776224; }
+.map-node--request .map-node__icon { background: var(--accent-soft); color: var(--accent-dark); }
+.map-node__title { flex: 1; }
+.map-node:has(.test-domain-badge) { padding-right: 30px; }
+.map-grip { flex: none; color: var(--ink-faint); }
+.item-map[data-editing="true"] .map-node { cursor: grab; }
+.map-node:hover, .map-node[data-highlighted="true"] { border-color: var(--accent); }
+.map-node[data-selected="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.map-node[data-target="true"], .map-root[data-target="true"] {
+  border-color: var(--green);
+  background: var(--green-soft);
+  box-shadow: 0 0 0 2px var(--green-soft);
+}
+.map-node[data-muted="true"] { opacity: .5; cursor: default; }
