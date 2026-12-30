@@ -10,6 +10,7 @@ interface MindMapProps {
   collection: Collection;
   items: BoardItem[];
   highlightedItemId?: string;
+  renderEditActions: (item: BoardItem) => React.ReactNode;
   onOpen: (item: BoardItem, event: MouseEvent<HTMLButtonElement>) => void;
   onNotify: (message: string, tone?: 'success' | 'error') => void;
 }
@@ -34,7 +35,7 @@ function Branch({ item, children, renderNode }: {
   );
 }
 
-export function ItemMindMap({ collection, items, highlightedItemId, onOpen, onNotify }: MindMapProps) {
+export function ItemMindMap({ collection, items, highlightedItemId, renderEditActions, onOpen, onNotify }: MindMapProps) {
   const { children, parents } = useMemo(() => buildItemForest(items), [items]);
   const [editing, setEditing] = useState(false);
   const [source, setSource] = useState<BoardItem>();
@@ -91,7 +92,7 @@ export function ItemMindMap({ collection, items, highlightedItemId, onOpen, onNo
     const unavailable = Boolean(source && !selected && !canMove(item.id));
     const Icon = item.type === 'bookmark' ? Link2 : item.type === 'note' ? StickyNote : Terminal;
     const title = titleOf(item);
-    return (
+    const main = (
       <button id={`item-${item.id}`} type="button"
         className={`map-node map-node--${item.type}`}
         data-selected={selected} data-target={hover === item.id} data-muted={unavailable}
@@ -117,9 +118,17 @@ export function ItemMindMap({ collection, items, highlightedItemId, onOpen, onNo
       >
         <span className="map-node__icon"><Icon size={15} /></span>
         <span className="map-node__title">{title}</span>
+        {!editing && item.type === 'note' && <Pencil size={14} className="map-note-edit" aria-hidden="true" />}
         {editing && <GripVertical size={13} className="map-grip" />}
         {item.type === 'bookmark' && <TestDomainBadge url={item.url} />}
       </button>
+    );
+    const actions = editing ? null : renderEditActions(item);
+    return (
+      <div className="map-card">
+        {main}
+        {actions && <div className="map-card__actions">{actions}</div>}
+      </div>
     );
   }
 

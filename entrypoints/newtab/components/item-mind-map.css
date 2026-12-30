@@ -126,6 +126,34 @@
 .map-branch:last-child::after { bottom: 50%; }
 .map-branch:only-child::after { display: none; }
 
+.map-card {
+  position: relative;
+  --action-inset: 5px;
+}
+.map-card:has(.test-domain-badge) { --action-inset: 28px; }
+.map-card__actions {
+  position: absolute;
+  top: 50%;
+  right: var(--action-inset);
+  display: flex;
+  transform: translateY(-50%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms ease;
+}
+.map-card__actions .icon-button { width: 24px; height: 26px; }
+.map-note-edit { flex: none; opacity: 0; color: var(--ink-soft); }
+.map-card:is(:hover, :focus-within) :is(.map-card__actions, .map-note-edit) {
+  opacity: 1;
+  pointer-events: auto;
+}
+.map-card:is(:hover, :focus-within):has(.map-card__actions) .map-node--bookmark {
+  padding-right: calc(var(--action-inset) + 50px);
+}
+.map-card:is(:hover, :focus-within):has(.map-card__actions) .map-node--request {
+  padding-right: calc(var(--action-inset) + 26px);
+}
+
 .map-node {
   width: 158px;
   height: 38px;
@@ -148,7 +176,7 @@
 .map-node:has(.test-domain-badge) { padding-right: 30px; }
 .map-grip { flex: none; color: var(--ink-faint); }
 .item-map[data-editing="true"] .map-node { cursor: grab; }
-.map-node:hover, .map-node[data-highlighted="true"] { border-color: var(--accent); }
+.map-card:hover .map-node, .map-node[data-highlighted="true"] { border-color: var(--accent); }
 .map-node[data-selected="true"] { border-color: var(--accent); background: var(--accent-soft); }
 .map-node[data-target="true"], .map-root[data-target="true"] {
   border-color: var(--green);

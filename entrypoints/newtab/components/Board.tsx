@@ -167,8 +167,7 @@ function SortableBoardItem({
   item,
   collections,
   highlighted,
-  onEditBookmark,
-  onEditBookmarkNote,
+  editActions,
   onEditNote,
   onEditRequest,
   onArchive,
@@ -178,8 +177,7 @@ function SortableBoardItem({
   item: BoardItem;
   collections: Collection[];
   highlighted: boolean;
-  onEditBookmark: (item: BookmarkItem) => void;
-  onEditBookmarkNote: (item: BookmarkItem, origin: DetailOrigin) => void;
+  editActions: React.ReactNode;
   onEditNote: (item: NoteItem, origin: DetailOrigin) => void;
   onEditRequest: (item: RequestItem) => void;
   onArchive: (item: BoardItem) => void;
@@ -225,26 +223,7 @@ function SortableBoardItem({
       )}
 
       <div className="board-item__actions">
-        {item.type === 'bookmark' && (
-          <>
-            <button className="icon-button" onClick={() => onEditBookmark(item)} aria-label="编辑书签">
-              <Pencil size={14} />
-            </button>
-            <button
-              className={`icon-button bookmark-note-action ${item.note ? 'has-note' : ''}`}
-              onClick={(event) => onEditBookmarkNote(item, detailOrigin(event))}
-              aria-label={item.note ? '编辑备注' : '添加备注'}
-              title={item.note ? '编辑备注' : '添加备注'}
-            >
-              <MessageSquareText size={14} />
-            </button>
-          </>
-        )}
-        {item.type === 'request' && (
-          <button className="icon-button" onClick={() => onEditRequest(item)} aria-label="编辑工作流请求">
-            <Pencil size={14} />
-          </button>
-        )}
+        {editActions}
         <MoveSelect item={item} collections={collections} onMove={onMove} />
         <button className="icon-button" onClick={() => onArchive(item)} aria-label="归档卡片" title="归档">
           <Archive size={14} />
@@ -323,6 +302,33 @@ function SortableCollection({
     setRenaming(false);
   };
 
+  function renderEditActions(item: BoardItem) {
+    if (item.type === 'note') return null;
+    if (item.type === 'request') {
+      return (
+        <button className="icon-button" onClick={() => onEditRequest(item)} aria-label="编辑工作流请求" title="编辑工作流请求">
+          <Pencil size={14} />
+        </button>
+      );
+    }
+    const noteLabel = item.note ? '编辑备注' : '添加备注';
+    return (
+      <>
+        <button className="icon-button" onClick={() => onEditBookmark(item)} aria-label="编辑书签" title="编辑书签">
+          <Pencil size={14} />
+        </button>
+        <button
+          className={`icon-button bookmark-note-action ${item.note ? 'has-note' : ''}`}
+          onClick={(event) => onEditBookmarkNote(item, detailOrigin(event))}
+          aria-label={noteLabel}
+          title={noteLabel}
+        >
+          <MessageSquareText size={14} />
+        </button>
+      </>
+    );
+  }
+
   return (
     <section
       id={`collection-${collection.id}`}
@@ -394,6 +400,7 @@ function SortableCollection({
         <div>
           {mindMap && items.length > 0 ? (
             <ItemMindMap collection={collection} items={items} highlightedItemId={highlightedItemId} onNotify={onNotify}
+              renderEditActions={renderEditActions}
               onOpen={(item, event) => {
                 if (item.type === 'bookmark') void openBookmark(item.url);
                 else if (item.type === 'note') onEditNote(item, detailOrigin(event));
@@ -408,8 +415,7 @@ function SortableCollection({
                   item={item}
                   collections={collections}
                   highlighted={item.id === highlightedItemId}
-                  onEditBookmark={onEditBookmark}
-                  onEditBookmarkNote={onEditBookmarkNote}
+                  editActions={renderEditActions(item)}
                   onEditNote={onEditNote}
                   onEditRequest={onEditRequest}
                   onArchive={onArchiveItem}
